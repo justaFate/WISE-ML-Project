@@ -1,105 +1,112 @@
-# ML-for-Wireless-Security-Threats-Identification (WIDS-CLI)
+# AWID3 Wireless Intrusion Detection & Source Attribution CLI (`wids`)
 
-Hệ thống ứng dụng Học máy (**Machine Learning**) trong **Phát hiện và Truy vết Nguồn gốc Tấn công Mạng Không dây IEEE 802.11** trên bộ dữ liệu chuẩn **AWID3 (CSV)**, đi kèm bộ công cụ dòng lệnh thực chiến **`WIDS-CLI`** tương thích trực tiếp với dữ liệu bảng (`CSV`/`Parquet`), tệp bắt gói thô (`.pcap`/`.pcapng`/`.cap`) và hệ sinh thái **`aircrack-ng`** (`airmon-ng`, `airodump-ng`, `aireplay-ng`).
-
----
-
-## 1. Điểm nổi bật của kiến trúc hợp nhất
-
-1. **Kiến trúc Luồng kép (*Dual-Path Detection & Attribution*):**
-   * **Luồng Đặc trưng Giao thức (ML Feature Path):** Giải mã đa kiểu dữ liệu (số thực, thập lục phân `0x...`, cờ đa trị `tshark`, ánh xạ phân loại `category_maps`), chia tách dữ liệu theo trình tự thời gian (*Anti-Leakage Temporal Split*) và khử các trường đồng hồ/phần cứng để tổng quát hóa sang thiết bị thu sóng thực tế.
-   * **Luồng Truy vết Pháp y Mạng (Forensic Attribution Path):** Bảo toàn song song các trường định danh L2/ARP/L3/L4 (`wlan.sa/ta/ra/da/bssid/ssid`, `ip.src/dst`, `arp.src.*`, `tcp/udp.port`, `channel`, `signal_dbm`), kết hợp tra cứu hãng sản xuất card mạng (**IEEE OUI Vendor**), ước lượng khoảng cách vật lý qua **RSSI (`dBm`)** và gắn cờ cảnh báo mạo danh (**`impersonation` / MAC Spoofing**).
-2. **Tổ hợp 4 chế độ Mô hình Học máy:**
-   * `lightgbm` (*LightGBM*): Accuracy **97.85%**, Macro-F1 **83.31%**, Weighted-F1 **97.49%** (trên `1,123,085` gói Test AWID3).
-   * `random_forest` (*Random Forest*): Accuracy **96.85%**, Macro-F1 **78.26%**, Weighted-F1 **96.12%**.
-   * `mlp` (*Multi-Layer Perceptron*): Accuracy **95.36%**, Macro-F1 **80.11%**, độ trễ suy luận siêu thấp **0.005 ms/gói**.
-   * `ensemble` (*Weighted Soft-Voting Ensemble*): Kết hợp xác suất hậu nghiệm có trọng số từ cả 3 mô hình trên để tối ưu độ chính xác và giảm cảnh báo giả.
-3. **Hỗ trợ đầy đủ 3 phương thức vận hành thực tế:**
-   * Quét tệp trích xuất đặc trưng **`.csv` / `.parquet`** (tự động chấm điểm đối chiếu Ground Truth nếu có cột `Label`).
-   * Phân tích trực tiếp tệp bắt gói **`.pcap` / `.pcapng` / `.cap`** (đầu ra từ Wireshark, `tcpdump`, hoặc `airodump-ng -w`), tự động làm giàu tên mạng `SSID` từ khung Beacon và tệp `.csv` đi kèm của `airodump-ng`.
-   * Giám sát trực tiếp thời gian thực trên card Wi-Fi **Monitor Mode** (`airmon-ng`, khóa kênh cố định hoặc nhảy kênh tự động).
+Hệ thống phát hiện xâm nhập mạng không dây IEEE 802.11 và truy vết nguồn gốc tấn công đa tầng dựa trên Học máy (**Machine Learning**), huấn luyện trên bộ dữ liệu chuẩn **AWID3 (CSV)**. Công cụ dòng lệnh **`wids`** sử dụng **`LightGBM`** làm mô hình nhận diện mặc định, đồng thời tích hợp sẵn khả năng chuyển đổi và đối sánh trực tiếp với **`Random Forest`** và **`MLP`** trên cả dữ liệu bảng (`CSV`/`Parquet`), tệp bắt gói (`.pcap`/`.pcapng`/`.cap`) và luồng bắt gói trực tiếp (`aircrack-ng` Monitor Mode hoặc giao diện LAN/Managed).
 
 ---
 
-## 2. Cấu trúc thư mục dự án
+## 1. Kiến trúc hệ thống
+
+Hệ thống tách luồng xử lý gói tin thành hai nhánh song song ngay từ tầng thu thập (`tshark` / bộ đọc CSV):
+
+1. **Nhánh Đặc trưng Giao thức (Protocol Feature Pipeline):**
+   * Giải mã đồng nhất các kiểu dữ liệu của khung tin 802.11 và TCP/IP (số thực, thập lục phân `0x...`, trường đa trị, cờ logic và từ điển phân loại tần suất cao).
+   * Loại bỏ hoàn toàn địa chỉ định danh (`MAC`, `IP`, `BSSID`, `SSID`) và các trường đồng hồ phiên thu thập (`radiotap.timestamp.ts`, `frame.time`, `wlan_radio.timestamp`, `tcp.time_relative`) để chống rò rỉ dữ liệu (*Anti-Leakage*) và duy trì độ chính xác ổn định trên các card mạng khác nhau.
+   * Kết hợp lớp kiểm tra ngữ cảnh giao thức có trạng thái (`WirelessContextInspector`) trên luồng trực tiếp/PCAP cho các cuộc tấn công đa khung tin (ngập lụt quản trị L2, trùng `SSID` khác `BSSID` trong `Evil_Twin`, điểm phát lạ `RogueAP`, lặp `EAPOL Replay Counter` trong `Krack`, khóa rỗng `Kr00k`, xung đột `ARP` trong `Website_spoofing` và mẫu tải trọng `SQL_Injection`).
+2. **Nhánh Truy vết Nguồn gốc Đa tầng (Multi-Layer Source Attribution):**
+   * Bảo toàn siêu dữ liệu định danh ở tầng Liên kết dữ liệu (`wlan.sa`, `wlan.ta`, `wlan.da`, `wlan.ra`, `wlan.bssid`, `wlan.ssid`, `eth.src`, `eth.dst`), tầng ARP (`arp.src.hw_mac`, `arp.src.proto_ipv4`) và tầng Mạng/Giao vận (`ip.src`, `ip.dst`, `ipv6.src`, `tcp/udp.port`).
+   * Tự động tra cứu tên hãng sản xuất phần cứng qua cơ sở dữ liệu **IEEE OUI**, quy đổi tần số vô tuyến (`MHz`) sang kênh Wi-Fi, ước lượng khoảng cách vật lý từ cường độ sóng **RSSI (`dBm`)**, gom cụm các khung tin rời rạc thành **Sự cố (`Incident`)** và gắn cảnh báo mạo danh (**`[Mạo danh AP]`**) đối với các khung quản trị không xác thực.
+
+---
+
+## 2. Hiệu năng đối sánh 3 mô hình trên tập Test AWID3 (`1,123,085` khung tin)
+
+Tập dữ liệu được chia theo trật tự thời gian nghiêm ngặt trên từng lớp (`70% Train / 15% Validation / 15% Test`):
+
+| Mô hình | Accuracy | Macro-F1 | Weighted-F1 | Thời gian Train | Độ trễ suy luận | Vai trò trong hệ thống |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **LightGBM** *(Mặc định)* | **97.85%** | **83.31%** | **97.49%** | 257.25s | 0.062 ms/gói | **Mô hình vận hành chính** — cân bằng tốt nhất trên 14 lớp và kháng trôi đồng hồ khi bắt gói thực tế |
+| **MLP** | 95.36% | 80.11% | 94.14% | 146.14s | **0.005 ms/gói** | Mô hình mạng nơ-ron đối chứng tốc độ suy luận cao |
+| **Random Forest** | 96.85% | 78.26% | 96.12% | 380.70s | 0.046 ms/gói | Mô hình cây tổ hợp Bagging cơ sở đối chứng |
+
+---
+
+## 3. Cấu trúc thư mục
 
 ```text
 ├── models/
-│   ├── lightgbm/           # Script train.py, artifacts/ (model.joblib, metadata.json) & evidence/
-│   ├── random_forest/      # Script train.py, artifacts/ & evidence/
-│   └── mlp/                # Script train.py, artifacts/ & evidence/
+│   ├── lightgbm/           # Kịch bản train.py, artifacts/ (model.joblib, metadata.json) & evidence/
+│   ├── random_forest/      # Kịch bản train.py, artifacts/ & evidence/
+│   └── mlp/                # Kịch bản train.py, artifacts/ & evidence/
 ├── shared/
-│   ├── config.py           # Cấu hình 14 lớp AWID3, cột đặc trưng & cột truy vết nguồn gốc
-│   ├── dataset_splitter.py # Chia tách dữ liệu theo thời gian chống rò rỉ (Temporal Split)
-│   ├── feature_pipeline.py # Tiền xử lý đa kiểu & khử trôi đồng hồ thời gian thực
-│   ├── predictor.py        # Bộ dự đoán hợp nhất 3 mô hình đơn lẻ + Soft-Voting Ensemble
-│   ├── tracer.py           # Engine truy vết nguồn gốc đa tầng & gom cụm sự cố (Incidents)
-│   ├── oui.py              # Tra cứu hãng sản xuất IEEE OUI & ước lượng cự ly RSSI
-│   ├── compare.py          # Tổng hợp bảng biểu & biểu đồ so sánh phục vụ báo cáo
-│   └── test_sample.csv     # Tập mẫu kiểm thử nhanh 700 gói tin cân bằng (50 gói x 14 lớp)
+│   ├── config.py           # Cấu hình 14 nhãn AWID3, danh sách cột đặc trưng, cột truy vết & hồ sơ 13 tấn công
+│   ├── dataset_splitter.py # Chuyển đổi CSV -> Parquet & chia tập theo thời gian (Temporal Split)
+│   ├── feature_pipeline.py # Chuẩn hóa đặc trưng đa kiểu & tương thích khung Ethernet/802.11
+│   ├── predictor.py        # Bộ nạp và suy luận thống nhất cho LightGBM, Random Forest, MLP
+│   ├── wireless_context.py # Bộ phân tích ngữ cảnh giao thức có trạng thái trên PCAP / Live
+│   ├── tracer.py           # Quy kết nguồn gốc tấn công & gom cụm sự cố theo cửa sổ thời gian
+│   ├── oui.py              # Tra cứu hãng phần cứng IEEE OUI & ước lượng khoảng cách RSSI
+│   ├── compare.py          # Tổng hợp bảng số liệu & biểu đồ đối sánh 3 mô hình
+│   ├── sample_captures/    # Tệp mẫu .cap / .pcap & bảng airodump-ng .csv phục vụ kiểm thử nhanh
+│   └── test_sample.csv     # Tập mẫu chuẩn 700 khung tin cân bằng (50 khung x 14 lớp)
 ├── tools/
-│   ├── wids_cli.py         # Công cụ dòng lệnh chính (detect, live, airmon, benchmark)
-│   ├── sniffer.py          # Trình đọc tshark (Live & PCAP/CAP) + quản lý Monitor Mode (airmon-ng)
-│   ├── build_lab_pcap.py   # Tiện ích tạo tệp mẫu .cap/.csv chuẩn airodump-ng để kiểm thử
-│   ├── live_detector.py    # Wrapper giám sát thời gian thực
-│   ├── replay_test.py      # Wrapper kiểm thử phát lại tệp mẫu
-│   └── compare_models.py   # Wrapper xuất bảng đối sánh mô hình
-├── comparison/             # Bảng số liệu CSV & biểu đồ so sánh sinh tự động cho báo cáo
-├── evidence/               # Dữ liệu đối chứng Pipeline v1 vs v2 và kết quả chạy kiểm thử CLI
-├── reports/
-│   └── REPORT_OUTLINE.md   # Đề cương chi tiết báo cáo 6 chương & Ma trận thu thập dữ liệu
-└── tests/
-    └── test_wids.py        # Bộ kiểm thử tự động pytest
+│   ├── wids_cli.py         # Giao diện dòng lệnh hợp nhất (detect, live, airmon, attacks, benchmark)
+│   └── sniffer.py          # Tầng trích xuất tshark (hỗ trợ WPA2 decryption) & quản lý Monitor Mode
+├── comparison/             # Bảng CSV và biểu đồ PNG đối sánh hiệu năng 3 mô hình
+├── evidence/               # Dữ liệu kiểm chứng thực nghiệm và kết quả chạy CLI
+└── tests/                  # Bộ tạo gói tin kiểm thử 13 kịch bản & kiểm thử tự động pytest
 ```
 
 ---
 
-## 3. Cài đặt môi trường
+## 4. Cài đặt
 
-Yêu cầu hệ thống (Linux/Ubuntu/Kali): cài đặt sẵn `tshark` (Wireshark CLI) và tùy chọn `aircrack-ng`, `iw` khi chạy bắt gói trực tiếp qua card Wi-Fi.
+Yêu cầu hệ thống: Python `>= 3.10`, `tshark` (Wireshark CLI), và tùy chọn bộ công cụ `aircrack-ng`, `iw` khi vận hành trực tiếp trên card Wi-Fi Monitor Mode.
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
+pip install --no-build-isolation --no-deps -e .
 ```
 
 ---
 
-## 4. Hướng dẫn sử dụng `WIDS-CLI`
+## 5. Hướng dẫn vận hành công cụ `wids`
 
-### 4.1. Phân tích & Truy vết từ tệp CSV hoặc Parquet
+### 5.1. Tra cứu danh mục 13 loại tấn công & chế độ thu thập tương ứng
 ```bash
-python tools/wids_cli.py detect shared/test_sample.csv -m ensemble -t 0.55 -o evidence/cli_runs/csv_alerts.json
+wids attacks
 ```
 
-### 4.2. Phân tích tệp bắt gói `.pcap` / `.pcapng` / `.cap` (từ Wireshark hoặc `airodump-ng`)
+### 5.2. Phân tích tệp CSV / Parquet hoặc tệp bắt gói `.pcap` / `.pcapng` / `.cap`
 ```bash
-# Tạo tệp mẫu .cap + bảng airodump-ng .csv giả lập Lab kiểm thử (Deauth, Disas, SSDP)
-python tools/build_lab_pcap.py
+# Sử dụng mô hình mặc định (LightGBM) kèm xuất báo cáo sự cố JSON và CSV
+wids detect shared/test_sample.csv -o evidence/cli_runs/csv_alerts.json --export-csv evidence/cli_runs/csv_alerts.csv
 
-# Phân tích và chỉ rõ nguồn tấn công từ tệp .cap
-python tools/wids_cli.py detect shared/sample_captures/lab_aireplay-01.cap -m ensemble -o evidence/cli_runs/pcap_alerts.json
+# Quét tệp .cap (chuẩn xuất từ airodump-ng -w) và chạy đối sánh cả 3 mô hình ngay trên tệp đầu vào
+wids detect shared/sample_captures/lab_multi_attacks-01.cap --compare-models -o evidence/cli_runs/pcap_alerts.json
+
+# Giải mã tệp PCAP mạng WPA2 để phát hiện các tấn công tầng 3–7 (SSH, Botnet, Malware, SQLi, SSDP, Website_spoofing)
+wids detect wpa2_traffic.pcap --wpa-key "MatKhauWiFi:TenSSID" --trusted-ap "0c:9d:92:54:fe:34=TenSSID"
 ```
 
-### 4.3. Giám sát thời gian thực tích hợp `aircrack-ng` (trong môi trường Lab cô lập)
+### 5.3. Giám sát thời gian thực tích hợp `aircrack-ng` (Monitor Mode & Managed LAN)
 ```bash
-# Kiểm tra danh sách card Wi-Fi và chế độ hiện tại
-python tools/wids_cli.py airmon --status
+# Kiểm tra danh sách giao diện mạng không dây / LAN hiện có
+wids airmon --status
 
-# Bật Monitor Mode bằng airmon-ng và khóa vào kênh của AP thử nghiệm (ví dụ kênh 6)
-sudo python tools/wids_cli.py airmon --start wlan0 -c 6
+# Bật Monitor Mode và khóa vào kênh mục tiêu (ví dụ kênh 6)
+sudo wids airmon --start wlan0 -c 6
 
-# Giám sát trực tiếp (hoặc thêm cờ --auto-airmon để tự bật Monitor Mode, --hop-channels để quét đa kênh)
-sudo .venv/bin/python tools/wids_cli.py live -i wlan0mon -c 6 -m ensemble -o evidence/cli_runs/live_alerts.json
+# Giám sát trực tiếp các tấn công L2 (Deauth, Disas, (Re)Assoc, RogueAP, Evil_Twin, Krack)
+sudo .venv/bin/wids live -i wlan0mon -c 6 --trusted-ap "0c:9d:92:54:fe:34=Corp-WPA2-Lab"
+
+# Giám sát kết hợp giải mã WPA2 trực tiếp trên không trung cho cả tấn công L2 và L3–L7
+sudo .venv/bin/wids live -i wlan0mon -c 6 --wpa-key "MatKhauWiFi:Corp-WPA2-Lab" -o evidence/cli_runs/live_alerts.json
 ```
 
-### 4.4. Xuất toàn bộ bảng đối sánh & biểu đồ phục vụ Báo cáo
+### 5.4. Chạy đối sánh toàn diện 3 mô hình & kiểm thử tự động
 ```bash
-python tools/wids_cli.py benchmark
-```
-
-### 4.5. Chạy bộ kiểm thử tự động (Unit & Integration Tests)
-```bash
+wids benchmark
 pytest -v
 ```

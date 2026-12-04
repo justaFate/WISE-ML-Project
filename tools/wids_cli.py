@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""
-WIDS-CLI: Bộ công cụ Phát hiện & Truy vết Nguồn gốc Tấn công Mạng Không dây IEEE 802.11
-Hỗ trợ thực tế:
-  1. Tệp CSV / Parquet trích xuất đặc trưng chuẩn AWID3
-  2. Tệp bắt gói thô .pcap / .pcapng / .cap (Wireshark, tcpdump, airodump-ng -w)
-  3. Giám sát trực tiếp qua card Wi-Fi Monitor Mode tích hợp bộ công cụ aircrack-ng (airmon-ng, airodump-ng, aireplay-ng)
-"""
+"""Unified CLI for IEEE 802.11 Wireless Intrusion Detection, Source Attribution, and Model Comparison."""
 
 import argparse
 from collections import Counter
@@ -18,23 +12,30 @@ import time
 
 import numpy as np
 import pandas as pd
+from rich import box
 from rich.console import Console
 from rich.panel import Panel
 from rich.table import Table
-from rich import box
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from shared.compare import benchmark_on_sample_csv, generate_model_comparison
-from shared.config import INDEX_TO_LABEL, LABEL_COLUMN, LABEL_TO_INDEX, LABELS, NORMAL_INDEX
-from shared.predictor import SUPPORTED_MODELS, load_predictor
+from shared.compare import benchmark_models_on_sample, generate_model_comparison
+from shared.config import (
+    ATTACK_PROFILES,
+    INDEX_TO_LABEL,
+    LABEL_COLUMN,
+    LABEL_TO_INDEX,
+    NORMAL_INDEX,
+)
+from shared.predictor import DEFAULT_MODEL, SUPPORTED_MODELS, load_predictor
 from shared.tracer import (
     build_incidents_from_predictions,
     format_source_summary,
     format_target_summary,
     save_incidents_json,
 )
+from shared.wireless_context import WirelessContextInspector
 from tools.sniffer import AircrackMonitorManager, WirelessSniffer, extract_pcap_rows
 
 console = Console(width=None if sys.stdout.isatty() else 148)
@@ -55,7 +56,6 @@ def _load_tabular_rows(file_path: Path, max_packets: int | None = None) -> list[
         return df.astype(object).where(df.notna(), "").to_dict(orient="records")
 
     rows: list[dict] = []
-    # Thử đọc UTF-8 trước, fallback ISO-8859-1 cho các tệp CSV gốc của AWID3
     for enc in ("utf-8", "iso-8859-1"):
         try:
             with file_path.open("r", encoding=enc, newline="") as f:
@@ -129,13 +129,13 @@ def _render_incidents_table(incidents: list[dict], title: str) -> None:
         if inc.get("attribution_note")
     ]
     if notes:
-        shown = notes[:8]
-        if len(notes) > 8:
-            shown.append(f"... và {len(notes) - 8} ghi chú pháp y tương tự trong tệp xuất JSON.")
+        shown = notes[:10]
+        if len(notes) > 10:
+            shown.append(f"... và {len(notes) - 10} ghi chú tương tự trong tệp xuất JSON.")
         console.print(
             Panel(
                 "\n".join(shown),
-                title="[bold yellow]Phân tích Pháp y & Cảnh báo Mạo danh (Forensic & Impersonation Notes)[/bold yellow]",
+                title="[bold yellow]Phân tích Ngữ cảnh & Cảnh báo Mạo danh[/bold yellow]",
                 border_style="yellow",
             )
         )
@@ -195,6 +195,71 @@ def _evaluate_ground_truth_if_present(raw_rows: list[dict], pred_indices: np.nda
     }
 
 
+def _compare_three_models_on_rows(
+    raw_rows: list[dict],
+    is_pcap: bool,
+    threshold: float,
+    gap_seconds: float,
+) -> list[dict]:
+    from sklearn.metrics import accuracy_score, f1_score
+
+    has_gt = bool(raw_rows and LABEL_COLUMN in raw_rows[0] and any(
+        str(r.get(LABEL_COLUMN, "")).strip() in LABEL_TO_INDEX for r in raw_rows
+    ))
+    y_true = (
+        np.array([LABEL_TO_INDEX.get(str(r.get(LABEL_COLUMN, "")).strip(), NORMAL_INDEX) for r in raw_rows])
+        if has_gt else None
+    )
+
+    comp_table = Table(
+        title="So sánh Trực tiếp 3 Mô hình trên Tập Đầu vào Hiện tại",
+        box=box.ROUNDED,
+        header_style="bold magenta",
+    )
+    comp_table.add_column("Mô hình", style="bold")
+    comp_table.add_column("Khung tấn công", justify="right")
+    comp_table.add_column("Số sự cố", justify="right")
+    comp_table.add_column("Độ tin cậy TB", justify="right")
+    comp_table.add_column("Độ trễ (ms/gói)", justify="right")
+    if has_gt:
+        comp_table.add_column("Accuracy", justify="right")
+        comp_table.add_column("Macro-F1", justify="right")
+
+    comparison_records = []
+    for m_name in SUPPORTED_MODELS:
+        pred_engine = load_predictor(m_name, root_dir=PROJECT_ROOT)
+        t0 = time.perf_counter()
+        p_idx, p_conf, _ = pred_engine.predict_rows(raw_rows, live_or_pcap=is_pcap, context_inspector=None)
+        lat = (time.perf_counter() - t0) * 1000.0 / max(len(raw_rows), 1)
+        incs = build_incidents_from_predictions(raw_rows, p_idx, p_conf, minimum_confidence=threshold, gap_seconds=gap_seconds)
+        atk_cnt = int(np.sum((p_idx != NORMAL_INDEX) & (p_conf >= threshold)))
+        rec = {
+            "model": m_name,
+            "attack_frames": atk_cnt,
+            "incidents": len(incs),
+            "mean_confidence": round(float(np.mean(p_conf)), 4),
+            "latency_ms_per_packet": round(lat, 4),
+        }
+        row_cells = [
+            f"{m_name.upper()} {'(Default)' if m_name == DEFAULT_MODEL else ''}".strip(),
+            f"{atk_cnt:,}",
+            f"{len(incs)}",
+            f"{np.mean(p_conf) * 100:.1f}%",
+            f"{lat:.4f}",
+        ]
+        if has_gt and y_true is not None:
+            acc = float(accuracy_score(y_true, p_idx))
+            mf1 = float(f1_score(y_true, p_idx, average="macro", zero_division=0))
+            rec["accuracy"] = round(acc, 4)
+            rec["macro_f1"] = round(mf1, 4)
+            row_cells.extend([f"{acc * 100:.2f}%", f"{mf1 * 100:.2f}%"])
+        comp_table.add_row(*row_cells)
+        comparison_records.append(rec)
+
+    console.print(comp_table)
+    return comparison_records
+
+
 def _export_incidents_csv(incidents: list[dict], csv_out: Path) -> None:
     csv_out.parent.mkdir(parents=True, exist_ok=True)
     flat_rows = []
@@ -237,12 +302,13 @@ def cmd_detect(args: argparse.Namespace) -> int:
 
     is_pcap = input_path.suffix.lower() in PCAP_SUFFIXES
     predictor = load_predictor(args.model, root_dir=PROJECT_ROOT)
+    inspector = WirelessContextInspector(trusted_aps=args.trusted_ap) if (is_pcap and not args.no_context) else None
 
     console.print(
         Panel.fit(
             f"[bold cyan]WIDS-CLI — PHÂN TÍCH & TRUY VẾT TẤN CÔNG MẠNG KHÔNG DÂY[/bold cyan]\n"
-            f"• Nguồn dữ liệu : [bold]{input_path}[/bold] ({'PCAP/CAP thô (tshark)' if is_pcap else 'Bảng đặc trưng CSV/Parquet'})\n"
-            f"• Mô hình ML    : [bold]{args.model.upper()}[/bold] | Ngưỡng tin cậy: [bold]{args.threshold:.2f}[/bold] | Cửa sổ gom cụm: [bold]{args.gap_seconds}s[/bold]",
+            f"• Nguồn dữ liệu : [bold]{input_path}[/bold] ({'PCAP/CAP (tshark)' if is_pcap else 'CSV/Parquet'})\n"
+            f"• Mô hình chính : [bold]{args.model.upper()}[/bold] | Ngưỡng tin cậy: [bold]{args.threshold:.2f}[/bold] | Cửa sổ gom cụm: [bold]{args.gap_seconds}s[/bold]",
             border_style="cyan",
         )
     )
@@ -255,6 +321,7 @@ def cmd_detect(args: argparse.Namespace) -> int:
             airodump_csv=args.airodump_csv,
             display_filter=args.display_filter,
             max_packets=args.max_packets,
+            wpa_keys=args.wpa_key,
         )
     else:
         raw_rows = _load_tabular_rows(input_path, max_packets=args.max_packets)
@@ -264,8 +331,14 @@ def cmd_detect(args: argparse.Namespace) -> int:
         console.print("[yellow][!] Không có khung tin nào trong tệp đầu vào.[/yellow]")
         return 0
 
+    model_comparison = None
+    if args.compare_models:
+        model_comparison = _compare_three_models_on_rows(raw_rows, is_pcap, args.threshold, args.gap_seconds)
+
     t_pred = time.perf_counter()
-    pred_indices, confidences, _ = predictor.predict_rows(raw_rows, live_or_pcap=is_pcap)
+    pred_indices, confidences, context_notes = predictor.predict_rows(
+        raw_rows, live_or_pcap=is_pcap, context_inspector=inspector
+    )
     pred_sec = time.perf_counter() - t_pred
 
     incidents = build_incidents_from_predictions(
@@ -274,7 +347,12 @@ def cmd_detect(args: argparse.Namespace) -> int:
         confidences,
         minimum_confidence=args.threshold,
         gap_seconds=args.gap_seconds,
+        context_notes=context_notes,
     )
+
+    if args.only_attack:
+        allowed = {a.strip().lower() for a in args.only_attack.split(",") if a.strip()}
+        incidents = [inc for inc in incidents if inc["attack"].lower() in allowed]
 
     attack_frame_mask = (pred_indices != NORMAL_INDEX) & (confidences >= args.threshold)
     n_attack_frames = int(np.sum(attack_frame_mask))
@@ -291,7 +369,7 @@ def cmd_detect(args: argparse.Namespace) -> int:
     )
 
     eval_metrics = _evaluate_ground_truth_if_present(raw_rows, pred_indices)
-    _render_incidents_table(incidents, title=f"Danh sách Sự cố & Truy vết Nguồn gốc ({input_path.name})")
+    _render_incidents_table(incidents, title=f"Danh sách Sự cố & Truy vết Nguồn gốc ({input_path.name} — {args.model.upper()})")
 
     if args.output:
         payload = {
@@ -303,6 +381,7 @@ def cmd_detect(args: argparse.Namespace) -> int:
             "attack_frames": n_attack_frames,
             "incident_count": len(incidents),
             "ground_truth_metrics": eval_metrics,
+            "three_model_comparison": model_comparison,
             "incidents": incidents,
         }
         out_path = Path(args.output)
@@ -333,15 +412,21 @@ def cmd_live(args: argparse.Namespace) -> int:
 
     if args.channel:
         if AircrackMonitorManager.set_channel(iface, args.channel):
-            console.print(f"[*] Đã khóa card [bold]{iface}[/bold] vào kênh [bold]{args.channel}[/bold].")
+            console.print(f"[*] Đã khóa giao diện [bold]{iface}[/bold] vào kênh [bold]{args.channel}[/bold].")
         else:
-            console.print(f"[yellow][!] Không thể đổi kênh {args.channel} trên {iface} (kiểm tra quyền sudo hoặc chế độ monitor).[/yellow]")
+            console.print(f"[yellow][!] Không thể đổi kênh {args.channel} trên {iface} (kiểm tra sudo hoặc chế độ monitor).[/yellow]")
     elif args.hop_channels:
         hopper_stop, _ = AircrackMonitorManager.start_channel_hopper(iface)
-        console.print(f"[*] Đã bật chế độ nhảy kênh tự động (Channel Hopping 2.4GHz) trên [bold]{iface}[/bold].")
+        console.print(f"[*] Đã bật nhảy kênh tự động (2.4GHz) trên [bold]{iface}[/bold].")
 
     predictor = load_predictor(args.model, root_dir=PROJECT_ROOT)
-    sniffer = WirelessSniffer(iface, predictor.feature_columns, display_filter=args.display_filter)
+    inspector = WirelessContextInspector(trusted_aps=args.trusted_ap) if not args.no_context else None
+    sniffer = WirelessSniffer(
+        iface,
+        predictor.feature_columns,
+        display_filter=args.display_filter,
+        wpa_keys=args.wpa_key,
+    )
     if args.airodump_csv:
         loaded = sniffer.ssid_cache.load_airodump_csv(args.airodump_csv)
         console.print(f"[*] Đã nạp {loaded} ánh xạ BSSID -> SSID từ tệp airodump-ng CSV.")
@@ -352,10 +437,11 @@ def cmd_live(args: argparse.Namespace) -> int:
 
     console.print(
         Panel.fit(
-            f"[bold green]ĐANG GIÁM SÁT KHÔNG DÂY THỜI GIAN THỰC (LIVE WIDS)[/bold green]\n"
-            f"• Card thu sóng : [bold]{iface}[/bold] ({len(sniffer.valid_fields)} trường tshark)\n"
+            f"[bold green]ĐANG GIÁM SÁT MẠNG KHÔNG DÂY THỜI GIAN THỰC (LIVE WIDS)[/bold green]\n"
+            f"• Giao diện thu : [bold]{iface}[/bold] ({len(sniffer.valid_fields)} trường tshark"
+            + (", bật giải mã WPA2" if args.wpa_key else "") + ")\n"
             f"• Mô hình ML    : [bold]{args.model.upper()}[/bold] | Lô xử lý: {args.batch_size} gói | Ngưỡng: {args.threshold:.2f}\n"
-            f"• Nhật ký       : {log_path} | Nhấn [bold]Ctrl + C[/bold] để kết thúc và xuất tổng kết",
+            f"• Nhật ký       : {log_path} | Nhấn [bold]Ctrl + C[/bold] để dừng",
             border_style="green",
         )
     )
@@ -366,10 +452,15 @@ def cmd_live(args: argparse.Namespace) -> int:
 
     def _process_batch(pkt_batch: list[dict]) -> None:
         nonlocal total_pkts, total_incident_cnt
-        preds, confs, _ = predictor.predict_rows(pkt_batch, live_or_pcap=True)
+        preds, confs, c_notes = predictor.predict_rows(pkt_batch, live_or_pcap=True, context_inspector=inspector)
         total_pkts += len(pkt_batch)
         incidents = build_incidents_from_predictions(
-            pkt_batch, preds, confs, minimum_confidence=args.threshold, gap_seconds=args.gap_seconds
+            pkt_batch,
+            preds,
+            confs,
+            minimum_confidence=args.threshold,
+            gap_seconds=args.gap_seconds,
+            context_notes=c_notes,
         )
         now_str = datetime.now().strftime("%H:%M:%S")
         if incidents:
@@ -383,7 +474,7 @@ def cmd_live(args: argparse.Namespace) -> int:
                 rssi_txt = f"{inc['signal_strength_dbm_median']} dBm" if inc.get("signal_strength_dbm_median") is not None else "RSSI N/A"
                 ssid_txt = f"SSID='{inc['ssid']}'" if inc.get("ssid") else f"BSSID={inc.get('bssid') or 'N/A'}"
                 line = (
-                    f"[{now_str}] [{inc['incident_id']}] [CẢNH BÁO {inc['severity']}] "
+                    f"[{now_str}] [{inc['incident_id']}] [{inc['severity']}] "
                     f"Loại: {inc['attack']} ({inc['frames']} gói, conf={inc['confidence'] * 100:.1f}%) | "
                     f"Nguồn: {src_txt} -> Đích: {tgt_txt} | {ssid_txt} | {ch_txt} | {rssi_txt}"
                 )
@@ -407,7 +498,7 @@ def cmd_live(args: argparse.Namespace) -> int:
             _process_batch(batch)
             batch.clear()
     except KeyboardInterrupt:
-        console.print("\n[yellow][*] Người dùng dừng giám sát (Ctrl+C).[/yellow]")
+        console.print("\n[yellow][*] Đã dừng giám sát trực tiếp.[/yellow]")
     finally:
         if hopper_stop is not None:
             hopper_stop.set()
@@ -426,32 +517,31 @@ def cmd_airmon(args: argparse.Namespace) -> int:
         new_iface = AircrackMonitorManager.start_monitor_mode(
             args.start, channel=args.channel, kill_conflicting=args.kill_conflicting
         )
-        console.print(f"[bold green][✓] Đã bật Monitor Mode thành công trên giao diện: {new_iface}[/bold green]")
+        console.print(f"[bold green][✓] Đã bật Monitor Mode trên giao diện: {new_iface}[/bold green]")
         return 0
     if args.stop:
         AircrackMonitorManager.stop_monitor_mode(args.stop)
         console.print(f"[bold green][✓] Đã tắt Monitor Mode trên giao diện: {args.stop}[/bold green]")
         return 0
     if args.set_channel and args.channel:
-        ok = AircrackMonitorManager.set_channel(args.set_channel, args.channel)
-        if ok:
+        if AircrackMonitorManager.set_channel(args.set_channel, args.channel):
             console.print(f"[bold green][✓] Đã khóa giao diện {args.set_channel} vào kênh {args.channel}.[/bold green]")
             return 0
-        console.print(f"[bold red][✗] Không thể đặt kênh {args.channel} cho {args.set_channel} (cần sudo và chế độ monitor).[/bold red]")
+        console.print(f"[bold red][✗] Không thể đặt kênh {args.channel} cho {args.set_channel}.[/bold red]")
         return 1
 
     ifaces = AircrackMonitorManager.list_wireless_interfaces()
-    table = Table(title="Trạng thái Giao diện Mạng Không dây (iw / aircrack-ng)", box=box.ROUNDED, header_style="bold cyan")
+    table = Table(title="Danh sách Giao diện Mạng Khả dụng (Monitor / Managed / LAN)", box=box.ROUNDED, header_style="bold cyan")
     table.add_column("Interface", style="bold")
     table.add_column("Chế độ (Mode)")
     table.add_column("Địa chỉ MAC")
-    table.add_column("Kênh hiện tại")
+    table.add_column("Kênh")
 
     if not ifaces:
-        console.print("[yellow][!] Không phát hiện card Wi-Fi nào qua lệnh 'iw dev'.[/yellow]")
+        console.print("[yellow][!] Không tìm thấy giao diện mạng khả dụng.[/yellow]")
     else:
         for info in ifaces:
-            m_style = "bold green" if info["type"] == "monitor" else "yellow"
+            m_style = "bold green" if info["type"] == "monitor" else ("cyan" if "ethernet" in info["type"] else "yellow")
             table.add_row(
                 info["interface"],
                 f"[{m_style}]{info['type']}[/{m_style}]",
@@ -462,100 +552,143 @@ def cmd_airmon(args: argparse.Namespace) -> int:
 
     console.print(
         Panel(
-            "[bold]Quy trình thực nghiệm chuẩn với bộ công cụ Aircrack-ng (trong mạng Lab cô lập - RoE):[/bold]\n"
-            "1. Bật Monitor Mode & khóa kênh AP Lab :\n"
-            "   [cyan]sudo python tools/wids_cli.py airmon --start wlan0 --channel 6[/cyan]\n"
-            "2. (Tùy chọn) Quét xác định BSSID/Kênh hoặc ghi tệp .cap bằng airodump-ng :\n"
-            "   [cyan]sudo airodump-ng -c 6 -w lab_capture wlan0mon[/cyan]\n"
-            "3. Chạy WIDS-CLI giám sát trực tiếp hoặc đọc tệp .cap vừa thu được :\n"
-            "   [cyan]sudo python tools/wids_cli.py live -i wlan0mon -c 6 -m ensemble -o evidence/cli_runs/live_alerts.json[/cyan]\n"
-            "   [cyan]python tools/wids_cli.py detect lab_capture-01.cap -m ensemble -o evidence/cli_runs/cap_alerts.json[/cyan]\n"
-            "4. Phát gói kiểm thử Deauth có kiểm soát tới thiết bị Lab của bạn từ card thứ hai :\n"
-            "   [cyan]sudo aireplay-ng -0 10 -a <LAB_AP_BSSID> -c <LAB_CLIENT_MAC> wlan1mon[/cyan]",
-            title="[bold cyan]Hướng dẫn Tích hợp Thực tế Aircrack-ng Suite[/bold cyan]",
+            "[bold]Các kịch bản vận hành thực tế:[/bold]\n"
+            "• Bắt tấn công L2 (Deauth, Disas, (Re)Assoc, RogueAP, Evil_Twin, Krack) qua Monitor Mode:\n"
+            "  [cyan]sudo wids airmon --start wlan0 -c 6[/cyan]\n"
+            "  [cyan]sudo wids live -i wlan0mon -c 6 --trusted-ap 0c:9d:92:54:fe:34=Corp-WPA2-Lab[/cyan]\n"
+            "• Giải mã trực tiếp lưu lượng WPA2 để bắt cả tấn công L3–L7 (SSH, Botnet, Malware, SQLi, SSDP, Website_spoofing):\n"
+            "  [cyan]sudo wids live -i wlan0mon -c 6 --wpa-key 'MatKhauWiFi:Corp-WPA2-Lab'[/cyan]\n"
+            "• Quét tệp .cap xuất từ airodump-ng kèm đối sánh cả 3 mô hình:\n"
+            "  [cyan]wids detect capture-01.cap --compare-models -o alerts.json[/cyan]",
+            title="[bold cyan]Hướng dẫn Vận hành Nhanh[/bold cyan]",
             border_style="cyan",
         )
     )
     return 0
 
 
+def cmd_attacks(_args: argparse.Namespace) -> int:
+    table = Table(
+        title="Danh mục 13 Loại Tấn công trong AWID3 & Cơ chế Thu thập / Truy vết",
+        box=box.ROUNDED,
+        show_lines=True,
+        header_style="bold cyan",
+    )
+    table.add_column("#", justify="right", style="bold")
+    table.add_column("Nhãn tấn công", style="bold yellow")
+    table.add_column("Tầng giao thức")
+    table.add_column("Chế độ thu thập thực tế")
+    table.add_column("Dấu hiệu / Cơ chế")
+    table.add_column("Trường định danh nguồn chính")
+
+    for idx, (name, info) in enumerate(ATTACK_PROFILES.items(), start=1):
+        table.add_row(
+            str(idx),
+            name,
+            info["layer"],
+            info["capture_mode"],
+            info["mechanism"],
+            info["primary_source"],
+        )
+    console.print(table)
+    return 0
+
+
 def cmd_benchmark(args: argparse.Namespace) -> int:
     out_dir = Path(args.out_dir)
-    console.print("[bold cyan][*] Đang tổng hợp kết quả thực nghiệm AWID3 (1,123,085 gói Test) và đối chứng Pipeline...[/bold cyan]")
+    console.print("[bold cyan][*] Đang tổng hợp kết quả đánh giá 3 mô hình (LightGBM, Random Forest, MLP)...[/bold cyan]")
     tables = generate_model_comparison(root_dir=PROJECT_ROOT, out_dir=out_dir)
 
     if not tables["summary"].empty:
-        console.print("\n[bold]1. Bảng so sánh toàn cục trên tập Test AWID3 (1,123,085 gói):[/bold]")
+        console.print("\n[bold]1. Bảng hiệu năng trên tập Test AWID3 (1,123,085 khung tin):[/bold]")
         console.print(tables["summary"].to_string(index=False))
 
     if not tables["ablation"].empty:
-        console.print("\n[bold]2. Bảng đối chứng Pipeline v1 (chỉ ép số) vs Pipeline v2 (Hex + Categorical + Anti-Leakage):[/bold]")
+        console.print("\n[bold]2. Bảng đối chứng giải mã đặc trưng (Numeric-only vs Typed Hex/Categorical):[/bold]")
         console.print(tables["ablation"].to_string(index=False))
 
     sample_path = Path(args.sample)
     if sample_path.is_file():
-        console.print(f"\n[bold cyan][*] Đang chạy benchmark thực tế cả 4 chế độ (gồm Ensemble) trên {sample_path}...[/bold cyan]")
-        sample_df = benchmark_on_sample_csv(sample_path, out_dir=out_dir, root_dir=PROJECT_ROOT)
-        console.print("\n[bold]3. Kết quả thực nghiệm 4 chế độ mô hình trên tập mẫu cân bằng 14 lớp:[/bold]")
+        sample_df, drift_df = benchmark_models_on_sample(sample_path, out_dir=out_dir, root_dir=PROJECT_ROOT)
+        console.print("\n[bold]3. Thực nghiệm trên tập mẫu cân bằng 14 lớp (700 khung tin):[/bold]")
         console.print(sample_df.to_string(index=False))
+        console.print("\n[bold]4. Độ bền vững khi khử đồng hồ phiên đo (Khả năng tổng quát hóa sang PCAP / Live):[/bold]")
+        console.print(drift_df.to_string(index=False))
 
-    console.print(f"\n[bold green][✓] Đã lưu toàn bộ bảng CSV và biểu đồ PNG phục vụ báo cáo tại thư mục:[/bold green] {out_dir}")
+    console.print(f"\n[bold green][✓] Đã xuất toàn bộ bảng CSV và biểu đồ PNG tại:[/bold green] {out_dir}")
     return 0
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog="wids_cli",
-        description="WIDS-CLI: Hệ thống Học máy Phát hiện & Truy vết Nguồn gốc Tấn công Mạng Không dây (CSV / PCAP / Aircrack-ng)",
+        prog="wids",
+        description="WIDS-CLI: Hệ thống Học máy Phát hiện & Truy vết Nguồn gốc Tấn công Mạng Không dây (AWID3)",
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
-    # Subcommand: detect (CSV / Parquet / PCAP / CAP)
     p_det = sub.add_parser("detect", help="Phân tích và truy vết nguồn tấn công từ tệp .csv, .parquet, .pcap, .pcapng, .cap")
-    p_det.add_argument("input", help="Đường dẫn tới tệp đầu vào (.csv, .parquet, .pcap, .pcapng, .cap)")
-    p_det.add_argument("-m", "--model", default="ensemble", choices=SUPPORTED_MODELS, help="Mô hình dự đoán (mặc định: ensemble)")
+    p_det.add_argument("input", help="Đường dẫn tệp đầu vào (.csv, .parquet, .pcap, .pcapng, .cap)")
+    p_det.add_argument(
+        "-m", "--model",
+        default=DEFAULT_MODEL,
+        choices=SUPPORTED_MODELS,
+        help=f"Mô hình sử dụng (mặc định: {DEFAULT_MODEL})",
+    )
+    p_det.add_argument("--compare-models", action="store_true", help="Chạy đối sánh trực tiếp cả 3 mô hình (LightGBM, RF, MLP) trên tệp đầu vào")
     p_det.add_argument("-t", "--threshold", type=float, default=0.55, help="Ngưỡng độ tin cậy tối thiểu (0.0 - 1.0)")
-    p_det.add_argument("-g", "--gap-seconds", type=float, default=2.0, help="Khoảng cách thời gian (giây) để tách sự cố")
-    p_det.add_argument("--airodump-csv", help="Đường dẫn tệp CSV của airodump-ng (tùy chọn) để làm giàu tên mạng SSID")
-    p_det.add_argument("-Y", "--display-filter", help="Bộ lọc hiển thị Wireshark khi đọc tệp PCAP/CAP (tùy chọn)")
-    p_det.add_argument("-n", "--max-packets", type=int, help="Giới hạn số gói tin tối đa cần đọc")
-    p_det.add_argument("-o", "--output", help="Đường dẫn xuất báo cáo sự cố chi tiết dạng JSON")
-    p_det.add_argument("--export-csv", help="Đường dẫn xuất danh sách sự cố dạng bảng CSV")
+    p_det.add_argument("-g", "--gap-seconds", type=float, default=2.0, help="Khoảng thời gian tách sự cố (giây)")
+    p_det.add_argument("--wpa-key", action="append", metavar="PSK[:SSID]", help="Khóa giải mã WPA/WPA2 truyền cho tshark khi đọc PCAP/CAP")
+    p_det.add_argument("--trusted-ap", action="append", metavar="BSSID[=SSID]", help="Khai báo AP hợp pháp để phát hiện chính xác RogueAP / Evil_Twin")
+    p_det.add_argument("--no-context", action="store_true", help="Tắt lớp kiểm tra ngữ cảnh giao thức có trạng thái trên PCAP")
+    p_det.add_argument("--only-attack", help="Chỉ hiển thị các loại tấn công chỉ định (phân tách bằng dấu phẩy)")
+    p_det.add_argument("--airodump-csv", help="Tệp CSV của airodump-ng để bổ sung ánh xạ BSSID -> SSID")
+    p_det.add_argument("-Y", "--display-filter", help="Bộ lọc hiển thị Wireshark khi đọc PCAP/CAP")
+    p_det.add_argument("-n", "--max-packets", type=int, help="Giới hạn số gói tin đọc tối đa")
+    p_det.add_argument("-o", "--output", help="Xuất kết quả chi tiết ra tệp JSON")
+    p_det.add_argument("--export-csv", help="Xuất danh sách sự cố ra tệp CSV")
     p_det.set_defaults(func=cmd_detect)
 
-    # Subcommand: live (Monitor Mode + Aircrack-ng)
-    p_live = sub.add_parser("live", help="Giám sát và truy vết thời gian thực trên giao diện Wi-Fi Monitor Mode")
-    p_live.add_argument("-i", "--iface", default="wlan0mon", help="Tên card Wi-Fi ở chế độ Monitor Mode (mặc định: wlan0mon)")
-    p_live.add_argument("-m", "--model", default="ensemble", choices=SUPPORTED_MODELS, help="Mô hình dự đoán (mặc định: ensemble)")
+    p_live = sub.add_parser("live", help="Giám sát và truy vết thời gian thực trên giao diện mạng (Monitor Mode / Managed LAN)")
+    p_live.add_argument("-i", "--iface", default="wlan0mon", help="Tên giao diện mạng thu gói (mặc định: wlan0mon)")
+    p_live.add_argument(
+        "-m", "--model",
+        default=DEFAULT_MODEL,
+        choices=SUPPORTED_MODELS,
+        help=f"Mô hình sử dụng (mặc định: {DEFAULT_MODEL})",
+    )
     p_live.add_argument("-b", "--batch-size", type=int, default=25, help="Số gói tin xử lý mỗi lô")
     p_live.add_argument("-t", "--threshold", type=float, default=0.55, help="Ngưỡng độ tin cậy báo động")
     p_live.add_argument("-g", "--gap-seconds", type=float, default=2.0, help="Khoảng gom cụm sự cố (giây)")
-    p_live.add_argument("-c", "--channel", type=int, help="Khóa cố định card thu vào kênh chỉ định (ví dụ: 1, 6, 11, 36)")
-    p_live.add_argument("--hop-channels", action="store_true", help="Tự động nhảy kênh quét toàn băng tần 2.4GHz")
-    p_live.add_argument("--auto-airmon", action="store_true", help="Tự động bật Monitor Mode bằng airmon-ng nếu chưa bật")
-    p_live.add_argument("--kill-conflicting", action="store_true", help="Chạy 'airmon-ng check kill' khi dùng --auto-airmon")
-    p_live.add_argument("--airodump-csv", help="Nạp bảng BSSID->SSID từ tệp CSV của airodump-ng")
-    p_live.add_argument("-Y", "--display-filter", help="Bộ lọc hiển thị tshark (tùy chọn)")
-    p_live.add_argument("--duration", type=int, help="Thời gian giám sát tối đa (giây)")
-    p_live.add_argument("-n", "--max-packets", type=int, help="Số lượng gói tối đa cần thu thập")
-    p_live.add_argument("--log-file", default="alerts.log", help="Tệp ghi nhật ký cảnh báo (mặc định: alerts.log)")
+    p_live.add_argument("-c", "--channel", type=int, help="Khóa cố định card thu vào kênh chỉ định")
+    p_live.add_argument("--hop-channels", action="store_true", help="Tự động nhảy kênh quét băng tần 2.4GHz")
+    p_live.add_argument("--auto-airmon", action="store_true", help="Tự động chuyển card sang Monitor Mode bằng airmon-ng")
+    p_live.add_argument("--kill-conflicting", action="store_true", help="Chạy 'airmon-ng check kill' khi bật --auto-airmon")
+    p_live.add_argument("--wpa-key", action="append", metavar="PSK[:SSID]", help="Khóa giải mã WPA/WPA2 trực tiếp trên luồng bắt gói")
+    p_live.add_argument("--trusted-ap", action="append", metavar="BSSID[=SSID]", help="Danh sách AP hợp pháp (phát hiện RogueAP / Evil_Twin)")
+    p_live.add_argument("--no-context", action="store_true", help="Tắt lớp kiểm tra ngữ cảnh giao thức có trạng thái")
+    p_live.add_argument("--airodump-csv", help="Tệp CSV của airodump-ng bổ sung BSSID -> SSID")
+    p_live.add_argument("-Y", "--display-filter", help="Bộ lọc hiển thị tshark")
+    p_live.add_argument("--duration", type=int, help="Thời lượng giám sát tối đa (giây)")
+    p_live.add_argument("-n", "--max-packets", type=int, help="Số gói thu thập tối đa")
+    p_live.add_argument("--log-file", default="logs/alerts.log", help="Tệp ghi nhật ký cảnh báo (mặc định: logs/alerts.log)")
     p_live.add_argument("-o", "--output", help="Xuất tổng hợp sự cố ra tệp JSON khi kết thúc")
     p_live.set_defaults(func=cmd_live)
 
-    # Subcommand: airmon (Aircrack-ng interface helper)
-    p_air = sub.add_parser("airmon", help="Kiểm tra trạng thái card Wi-Fi và điều khiển Monitor Mode qua airmon-ng / iw")
-    p_air.add_argument("--status", action="store_true", help="Hiển thị danh sách card mạng không dây và hướng dẫn Lab")
-    p_air.add_argument("--start", metavar="IFACE", help="Bật Monitor Mode trên card chỉ định qua airmon-ng")
-    p_air.add_argument("--stop", metavar="IFACE", help="Tắt Monitor Mode trên card chỉ định qua airmon-ng")
-    p_air.add_argument("--set-channel", metavar="IFACE", help="Đặt kênh cho giao diện Monitor Mode")
-    p_air.add_argument("-c", "--channel", type=int, help="Số kênh Wi-Fi cần đặt")
-    p_air.add_argument("--kill-conflicting", action="store_true", help="Dừng các tiến trình xung đột trước khi bật Monitor Mode")
+    p_air = sub.add_parser("airmon", help="Kiểm tra giao diện mạng và điều khiển Monitor Mode qua airmon-ng / iw")
+    p_air.add_argument("--status", action="store_true", help="Hiển thị trạng thái các giao diện mạng")
+    p_air.add_argument("--start", metavar="IFACE", help="Bật Monitor Mode qua airmon-ng")
+    p_air.add_argument("--stop", metavar="IFACE", help="Tắt Monitor Mode qua airmon-ng")
+    p_air.add_argument("--set-channel", metavar="IFACE", help="Đặt kênh thu sóng cho giao diện Monitor Mode")
+    p_air.add_argument("-c", "--channel", type=int, help="Kênh Wi-Fi cần đặt")
+    p_air.add_argument("--kill-conflicting", action="store_true", help="Dừng tiến trình xung đột trước khi bật Monitor Mode")
     p_air.set_defaults(func=cmd_airmon)
 
-    # Subcommand: benchmark (Generate tables & charts for report)
-    p_bench = sub.add_parser("benchmark", help="Sinh bảng tổng hợp, đối chứng Pipeline và biểu đồ so sánh các mô hình")
-    p_bench.add_argument("--sample", default="shared/test_sample.csv", help="Tệp CSV mẫu dùng để đo kiểm trực tiếp 4 chế độ")
-    p_bench.add_argument("--out-dir", default="comparison", help="Thư mục lưu bảng biểu và biểu đồ")
+    p_atk = sub.add_parser("attacks", help="Hiển thị danh mục 13 loại tấn công AWID3, cơ chế bắt gói và trường truy vết")
+    p_atk.set_defaults(func=cmd_attacks)
+
+    p_bench = sub.add_parser("benchmark", help="Đối sánh định lượng cả 3 mô hình (LightGBM, RF, MLP) và xuất bảng/biểu đồ")
+    p_bench.add_argument("--sample", default="shared/test_sample.csv", help="Tệp CSV mẫu dùng để đo kiểm trực tiếp")
+    p_bench.add_argument("--out-dir", default="comparison", help="Thư mục xuất kết quả đối sánh")
     p_bench.set_defaults(func=cmd_benchmark)
 
     return parser

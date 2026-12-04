@@ -72,7 +72,6 @@ def _parse_token(raw_str: str, cmap: dict, fit_cats: bool) -> float:
 
 
 def _convert_column_values(raw_vals: list, cmap: dict, fit_cats: bool) -> np.ndarray:
-    """Chuyển đổi danh sách giá trị của 1 cột sang mảng float32 dùng bộ nhớ đệm (memoization)."""
     cache = {}
     out = np.empty(len(raw_vals), dtype=np.float32)
     for idx, v in enumerate(raw_vals):
@@ -90,10 +89,8 @@ def _convert_column_values(raw_vals: list, cmap: dict, fit_cats: bool) -> np.nda
 
 
 def load_train_columnar(parquet_path: Path, feature_cols: list[str], normal_keep_ratio: float = 0.10):
-    """Đọc từng cột một từ Parquet (không dùng to_pandas), giữ 100% mẫu tấn công + 10% mẫu Normal."""
     rng = np.random.default_rng(SEED)
 
-    # 1. Đọc trước cột nhãn để xác định các dòng cần giữ lại
     raw_labels = pq.read_table(parquet_path, columns=[LABEL_COLUMN], use_threads=False)[LABEL_COLUMN].to_pylist()
     y_all = np.fromiter(
         (LABEL_TO_INDEX.get(str(lbl).strip(), NORMAL_INDEX) for lbl in raw_labels),
@@ -115,7 +112,6 @@ def load_train_columnar(parquet_path: Path, feature_cols: list[str], normal_keep
     col_medians = np.zeros(n_cols, dtype=np.float32)
     cat_maps = {}
 
-    # 2. Đọc và chuẩn hóa lần lượt từng cột
     for i, col_name in enumerate(feature_cols):
         col_vals = pq.read_table(parquet_path, columns=[col_name], use_threads=False)[col_name].to_pylist()
         sampled_vals = [col_vals[idx] for idx in keep_indices]
@@ -139,7 +135,7 @@ def load_train_columnar(parquet_path: Path, feature_cols: list[str], normal_keep
 
 
 def load_eval_columnar(parquet_path: Path, feature_cols: list[str], col_medians: np.ndarray, cat_maps: dict):
-    """Nạp toàn bộ tập Val/Test theo từng cột một để tránh tràn RAM và Segfault."""
+    """Load the full validation/test split column by column to bound peak memory."""
     raw_labels = pq.read_table(parquet_path, columns=[LABEL_COLUMN], use_threads=False)[LABEL_COLUMN].to_pylist()
     y_true = np.fromiter(
         (LABEL_TO_INDEX.get(str(lbl).strip(), NORMAL_INDEX) for lbl in raw_labels),

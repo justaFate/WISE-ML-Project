@@ -1,4 +1,4 @@
-"""Tổng hợp bảng biểu và biểu đồ so sánh các mô hình Học máy phục vụ Báo cáo học thuật."""
+"""Comparative evaluation and chart generation across LightGBM, Random Forest, and MLP."""
 
 import csv
 import json
@@ -11,18 +11,18 @@ import pandas as pd
 from shared.config import LABEL_COLUMN, LABEL_TO_INDEX, LABELS, NORMAL_INDEX
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-MODEL_NAMES = ("random_forest", "lightgbm", "mlp")
+MODEL_ORDER = ("lightgbm", "random_forest", "mlp")
 
 
 def generate_model_comparison(root_dir: Path = PROJECT_ROOT, out_dir: Path | None = None) -> dict[str, pd.DataFrame]:
-    """Đọc evidence của 3 mô hình trên tập Test AWID3 (1.12M gói) và xuất bảng + biểu đồ đối sánh."""
+    """Aggregate test-set metrics, per-class F1 scores, and feature decoding ablation tables."""
     out = out_dir or (root_dir / "comparison")
     out.mkdir(parents=True, exist_ok=True)
 
     summary_rows: list[dict] = []
     f1_by_model: dict[str, pd.Series] = {}
 
-    for m_name in MODEL_NAMES:
+    for m_name in MODEL_ORDER:
         ev_dir = root_dir / "models" / m_name / "evidence"
         metrics_path = ev_dir / "metrics.json"
         report_path = ev_dir / "per_class_report.csv"
@@ -55,7 +55,7 @@ def generate_model_comparison(root_dir: Path = PROJECT_ROOT, out_dir: Path | Non
         _plot_summary_chart(summary_df, out / "comparison_chart.png")
         _plot_per_attack_f1_chart(per_class_df, out / "f1_per_attack_chart.png")
 
-    ablation_df = _build_pipeline_ablation(root_dir, out)
+    ablation_df = _build_feature_decoding_ablation(root_dir, out)
     return {
         "summary": summary_df,
         "per_class_f1": per_class_df,
@@ -63,17 +63,27 @@ def generate_model_comparison(root_dir: Path = PROJECT_ROOT, out_dir: Path | Non
     }
 
 
-def _build_pipeline_ablation(root_dir: Path, out_dir: Path) -> pd.DataFrame:
-    """Xây dựng bảng đối chứng Pipeline v1 (ép số thuần túy) và Pipeline v2 (giải mã Hex + Categorical + khử nhiễu)."""
-    v1_dir = root_dir / "evidence" / "pipeline_v1_baseline"
+def _build_feature_decoding_ablation(root_dir: Path, out_dir: Path) -> pd.DataFrame:
+    baseline_dir = root_dir / "evidence" / "numeric_only_baseline"
+    if not baseline_dir.is_dir():
+        baseline_dir = root_dir / "evidence" / "pipeline_v1_baseline"
+
     rows = []
     pairs = [
-        ("LightGBM", v1_dir / "lightgbm_metrics.json", v1_dir / "lightgbm_per_class_report.csv",
-         root_dir / "models" / "lightgbm" / "evidence" / "metrics.json",
-         root_dir / "models" / "lightgbm" / "evidence" / "per_class_report.csv"),
-        ("MLP", v1_dir / "mlp_metrics.json", v1_dir / "mlp_per_class_report.csv",
-         root_dir / "models" / "mlp" / "evidence" / "metrics.json",
-         root_dir / "models" / "mlp" / "evidence" / "per_class_report.csv"),
+        (
+            "LightGBM",
+            baseline_dir / "lightgbm_metrics.json",
+            baseline_dir / "lightgbm_per_class_report.csv",
+            root_dir / "models" / "lightgbm" / "evidence" / "metrics.json",
+            root_dir / "models" / "lightgbm" / "evidence" / "per_class_report.csv",
+        ),
+        (
+            "MLP",
+            baseline_dir / "mlp_metrics.json",
+            baseline_dir / "mlp_per_class_report.csv",
+            root_dir / "models" / "mlp" / "evidence" / "metrics.json",
+            root_dir / "models" / "mlp" / "evidence" / "per_class_report.csv",
+        ),
     ]
     for label, m1_path, r1_path, m2_path, r2_path in pairs:
         if not (m1_path.is_file() and r1_path.is_file() and m2_path.is_file() and r2_path.is_file()):
@@ -84,30 +94,30 @@ def _build_pipeline_ablation(root_dir: Path, out_dir: Path) -> pd.DataFrame:
         r2 = pd.read_csv(r2_path, index_col="class")
         rows.append({
             "model": label,
-            "v1_accuracy": round(float(m1["accuracy"]), 4),
-            "v2_accuracy": round(float(m2["accuracy"]), 4),
-            "v1_macro_f1": round(float(m1["macro_f1"]), 4),
-            "v2_macro_f1": round(float(m2["macro_f1"]), 4),
+            "numeric_only_accuracy": round(float(m1["accuracy"]), 4),
+            "typed_pipeline_accuracy": round(float(m2["accuracy"]), 4),
+            "numeric_only_macro_f1": round(float(m1["macro_f1"]), 4),
+            "typed_pipeline_macro_f1": round(float(m2["macro_f1"]), 4),
             "delta_macro_f1": round(float(m2["macro_f1"]) - float(m1["macro_f1"]), 4),
-            "v1_kr00k_f1": round(float(r1.loc["Kr00k", "f1-score"]), 4),
-            "v2_kr00k_f1": round(float(r2.loc["Kr00k", "f1-score"]), 4),
-            "v1_sqli_f1": round(float(r1.loc["SQL_Injection", "f1-score"]), 4),
-            "v2_sqli_f1": round(float(r2.loc["SQL_Injection", "f1-score"]), 4),
-            "v1_botnet_f1": round(float(r1.loc["Botnet", "f1-score"]), 4),
-            "v2_botnet_f1": round(float(r2.loc["Botnet", "f1-score"]), 4),
+            "numeric_only_kr00k_f1": round(float(r1.loc["Kr00k", "f1-score"]), 4),
+            "typed_pipeline_kr00k_f1": round(float(r2.loc["Kr00k", "f1-score"]), 4),
+            "numeric_only_sqli_f1": round(float(r1.loc["SQL_Injection", "f1-score"]), 4),
+            "typed_pipeline_sqli_f1": round(float(r2.loc["SQL_Injection", "f1-score"]), 4),
+            "numeric_only_botnet_f1": round(float(r1.loc["Botnet", "f1-score"]), 4),
+            "typed_pipeline_botnet_f1": round(float(r2.loc["Botnet", "f1-score"]), 4),
         })
     df = pd.DataFrame(rows)
     if not df.empty:
-        df.to_csv(out_dir / "pipeline_ablation_v1_vs_v2.csv", index=False)
+        df.to_csv(out_dir / "feature_decoding_ablation.csv", index=False)
     return df
 
 
-def benchmark_on_sample_csv(
+def benchmark_models_on_sample(
     sample_csv: Path | str,
     out_dir: Path | None = None,
     root_dir: Path = PROJECT_ROOT,
-) -> pd.DataFrame:
-    """Chạy thực nghiệm trực tiếp cả 4 chế độ ('random_forest', 'lightgbm', 'mlp', 'ensemble') trên tập CSV có nhãn."""
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Evaluate all 3 models under both raw tabular mode and clock-invariant live/PCAP mode."""
     from sklearn.metrics import accuracy_score, f1_score
     from shared.predictor import SUPPORTED_MODELS, load_predictor
 
@@ -116,28 +126,55 @@ def benchmark_on_sample_csv(
         raw_rows = list(csv.DictReader(f))
 
     y_true = np.array([LABEL_TO_INDEX.get(str(r.get(LABEL_COLUMN, "")).strip(), NORMAL_INDEX) for r in raw_rows])
-    results = []
+    sample_rows = []
+    drift_rows = []
 
     for mode in SUPPORTED_MODELS:
         predictor = load_predictor(mode, root_dir=root_dir)
+
         t0 = time.perf_counter()
-        preds, confs, _ = predictor.predict_rows(raw_rows, live_or_pcap=False)
-        elapsed_ms = (time.perf_counter() - t0) * 1000.0
-        results.append({
-            "mode": mode,
+        preds_csv, confs_csv, _ = predictor.predict_rows(raw_rows, live_or_pcap=False)
+        lat_ms = (time.perf_counter() - t0) * 1000.0 / max(len(raw_rows), 1)
+
+        preds_live, confs_live, _ = predictor.predict_rows(raw_rows, live_or_pcap=True)
+
+        acc_csv = float(accuracy_score(y_true, preds_csv))
+        f1_csv = float(f1_score(y_true, preds_csv, average="macro", zero_division=0))
+        wf1_csv = float(f1_score(y_true, preds_csv, average="weighted", zero_division=0))
+
+        acc_live = float(accuracy_score(y_true, preds_live))
+        f1_live = float(f1_score(y_true, preds_live, average="macro", zero_division=0))
+
+        sample_rows.append({
+            "model": mode,
             "samples": len(raw_rows),
-            "accuracy": round(float(accuracy_score(y_true, preds)), 4),
-            "macro_f1": round(float(f1_score(y_true, preds, average="macro", zero_division=0)), 4),
-            "weighted_f1": round(float(f1_score(y_true, preds, average="weighted", zero_division=0)), 4),
-            "mean_confidence": round(float(np.mean(confs)), 4),
-            "latency_ms_per_packet": round(elapsed_ms / max(len(raw_rows), 1), 4),
+            "accuracy": round(acc_csv, 4),
+            "macro_f1": round(f1_csv, 4),
+            "weighted_f1": round(wf1_csv, 4),
+            "mean_confidence": round(float(np.mean(confs_csv)), 4),
+            "latency_ms_per_packet": round(lat_ms, 4),
         })
 
-    df = pd.DataFrame(results)
+        drift_rows.append({
+            "model": mode,
+            "csv_session_accuracy": round(acc_csv, 4),
+            "clock_invariant_live_accuracy": round(acc_live, 4),
+            "accuracy_shift": round(acc_live - acc_csv, 4),
+            "csv_session_macro_f1": round(f1_csv, 4),
+            "clock_invariant_live_macro_f1": round(f1_live, 4),
+            "macro_f1_shift": round(f1_live - f1_csv, 4),
+            "live_mean_confidence": round(float(np.mean(confs_live)), 4),
+        })
+
+    sample_df = pd.DataFrame(sample_rows)
+    drift_df = pd.DataFrame(drift_rows)
+
     target_dir = out_dir or (root_dir / "comparison")
     target_dir.mkdir(parents=True, exist_ok=True)
-    df.to_csv(target_dir / "sample_replay_benchmark.csv", index=False)
-    return df
+    sample_df.to_csv(target_dir / "sample_replay_benchmark.csv", index=False)
+    drift_df.to_csv(target_dir / "clock_drift_generalization.csv", index=False)
+    _plot_clock_drift_chart(drift_df, target_dir / "clock_drift_chart.png")
+    return sample_df, drift_df
 
 
 def _plot_summary_chart(summary: pd.DataFrame, path: Path) -> None:
@@ -151,14 +188,14 @@ def _plot_summary_chart(summary: pd.DataFrame, path: Path) -> None:
         ("train_time_seconds", "Train Time (s)"),
         ("predict_latency_ms_per_packet", "Predict Latency (ms/pkt)"),
     ]
-    colors = ["#2b7bba", "#2ca25f", "#e6550d", "#756bb1"][:len(summary)]
+    colors = ["#2ca25f", "#2b7bba", "#e6550d"][:len(summary)]
     fig, axes = plt.subplots(1, len(panels), figsize=(15, 4.2))
     for ax, (col, title) in zip(axes, panels):
-        bars = ax.bar(summary["model"], summary[col], color=colors, width=0.58)
+        bars = ax.bar(summary["model"], summary[col], color=colors, width=0.55)
         ax.set_ylim(0, float(summary[col].max()) * 1.18)
         ax.set_title(title, fontsize=11, fontweight="bold")
         ax.grid(axis="y", linestyle="--", alpha=0.35)
-        ax.tick_params(axis="x", rotation=15)
+        ax.tick_params(axis="x", rotation=12)
         for b in bars:
             h = b.get_height()
             fmt = f"{h:.4f}" if h < 1.0 else f"{h:.1f}"
@@ -185,8 +222,8 @@ def _plot_per_attack_f1_chart(per_class_df: pd.DataFrame, path: Path) -> None:
     attacks_df = per_class_df.drop(index=["Normal"], errors="ignore")
     x = np.arange(len(attacks_df.index))
     n_models = len(attacks_df.columns)
-    width = 0.8 / max(n_models, 1)
-    colors = ["#2b7bba", "#2ca25f", "#e6550d", "#756bb1"]
+    width = 0.78 / max(n_models, 1)
+    colors = ["#2ca25f", "#2b7bba", "#e6550d"]
 
     fig, ax = plt.subplots(figsize=(14, 5.5))
     for i, model_col in enumerate(attacks_df.columns):
@@ -199,6 +236,41 @@ def _plot_per_attack_f1_chart(per_class_df: pd.DataFrame, path: Path) -> None:
     ax.set_title("Per-Attack F1-Score Comparison Across Models (AWID3 Test Set)", fontsize=12, fontweight="bold")
     ax.grid(axis="y", linestyle="--", alpha=0.35)
     ax.legend(loc="lower right")
+    fig.tight_layout()
+    fig.savefig(path, dpi=160)
+    plt.close(fig)
+
+
+def _plot_clock_drift_chart(drift_df: pd.DataFrame, path: Path) -> None:
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    x = np.arange(len(drift_df))
+    width = 0.34
+    fig, ax = plt.subplots(figsize=(8.5, 4.8))
+    b1 = ax.bar(x - width / 2, drift_df["csv_session_macro_f1"], width, label="Lab Session Clocks Present", color="#6baed6")
+    b2 = ax.bar(x + width / 2, drift_df["clock_invariant_live_macro_f1"], width, label="Clock-Invariant (Live / PCAP Mode)", color="#2ca25f")
+
+    ax.set_xticks(x, [m.upper() for m in drift_df["model"]])
+    ax.set_ylim(0, 1.05)
+    ax.set_ylabel("Macro-F1 (14-class balanced sample)")
+    ax.set_title("Generalization Under Session Clock Suppression (Live Capture Readiness)", fontsize=11.5, fontweight="bold")
+    ax.grid(axis="y", linestyle="--", alpha=0.35)
+    ax.legend(loc="upper right")
+
+    for bars in (b1, b2):
+        for b in bars:
+            h = b.get_height()
+            ax.annotate(
+                f"{h:.4f}",
+                xy=(b.get_x() + b.get_width() / 2, h),
+                xytext=(0, 3),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=8.5,
+            )
     fig.tight_layout()
     fig.savefig(path, dpi=160)
     plt.close(fig)

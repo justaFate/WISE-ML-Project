@@ -1,0 +1,14 @@
+attack,protocol_layer,capture_mode,awid3_test_f1_lightgbm,sample_incidents,sample_detected_frames,mean_confidence,primary_attributed_source,median_rssi_dbm,impersonation_flag,verified_in_pcap_suite
+Deauth,L2 - 802.11 Management,Monitor Mode / PCAP,0.9152,3,55,0.8114,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-39.0,True,True
+Disas,L2 - 802.11 Management,Monitor Mode / PCAP,0.8106,5,40,0.8524,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-45.0,True,True
+(Re)Assoc,L2 - 802.11 Management,Monitor Mode / PCAP,0.7618,4,32,0.986,wlan.sa=00:c0:ca:a8:29:56 (Alfa Network Inc.),-40.0,False,True
+RogueAP,L2 - 802.11 Beacon/Probe,Monitor Mode / PCAP,0.4944,7,67,0.8158,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-40.0,True,True
+Evil_Twin,L2 - 802.11 Beacon/Probe,Monitor Mode / PCAP,0.9284,2,45,0.9847,wlan.ta=0c:9d:92:54:fe:35 (ASUSTek Computer Inc.) [Mạo danh AP],-50.0,True,True
+Krack,L2 - WPA2 EAPOL Handshake,Monitor Mode / PCAP,0.8566,13,39,0.9054,wlan.sa=0c:9d:92:54:fe:30 (ASUSTek Computer Inc.),-50.0,False,True
+Kr00k,L2 - WPA2 CCMP Crypto,Monitor Mode (+ WPA2 key) / CSV,0.9512,6,55,0.9001,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-39.0,True,True
+SSH,L4/L7 - TCP Application,Monitor (+ --wpa-key) / Managed LAN,0.9932,4,49,0.9829,"ip.src=192.168.2.120:22 [00:0c:29:1d:70:f5] (VMware, Inc.)",-33.0,False,True
+Botnet,L3-L7 - C2 Traffic,Monitor (+ --wpa-key) / Managed LAN,0.9827,9,47,0.9829,ip.src=192.168.2.248:8080 [04:ed:33:e0:24:82] (Intel Corporate),-30.0,False,True
+Malware,L3-L7 - Payload Delivery,Monitor (+ --wpa-key) / Managed LAN,0.3984,1,15,0.9896,"ip.src=192.168.2.130:445 [00:0c:29:cf:08:aa] (VMware, Inc.)",-34.0,False,True
+SQL_Injection,L7 - Web Application,Monitor (+ --wpa-key) / Managed LAN,0.6434,4,28,0.9283,ip.src=192.168.2.248:34652 [04:ed:33:e0:24:82] (Intel Corporate),-39.0,False,True
+SSDP,L3/L7 - UDP Amplification,Monitor (+ --wpa-key) / Managed LAN,1.0,2,50,0.9994,ip.src=20.50.64.3:18905 [04:ed:33:e0:24:82] (Intel Corporate),-57.5,False,True
+Website_spoofing,L2/L7 - ARP & DNS Spoofing,Monitor (+ --wpa-key) / Managed LAN,0.9939,3,50,0.9977,arp.src.proto_ipv4=192.168.2.211 [04:ed:33:e0:24:82] (Intel Corporate),-54.0,False,True

@@ -1,10 +1,9 @@
-"""Tra cứu nhà sản xuất thiết bị mạng theo tiền tố MAC (IEEE OUI) và phân tích thuộc tính địa chỉ lớp liên kết."""
+"""IEEE OUI MAC vendor lookup and RSSI proximity estimation."""
 
 from functools import lru_cache
 from pathlib import Path
 import re
 
-# Bảng OUI tích hợp sẵn cho các hãng thiết bị Wi-Fi, Pentest (Alfa, Espressif...) và Lab AWID3
 BUILTIN_OUI: dict[str, str] = {
     "00C0CA": "Alfa Network Inc.",
     "0C9D92": "ASUSTek Computer Inc.",
@@ -21,25 +20,23 @@ BUILTIN_OUI: dict[str, str] = {
     "080027": "PCS Systemtechnik (VirtualBox)",
     "94E979": "Liteon Technology Corp.",
     "A408EA": "Murata Manufacturing Co.",
-    "240AC4": "Espressif Inc. (ESP32/ESP8266)",
-    "30AEA4": "Espressif Inc. (ESP32/ESP8266)",
-    "A4CF12": "Espressif Inc. (ESP32/ESP8266)",
-    "84F3EB": "Espressif Inc. (ESP32/ESP8266)",
+    "240AC4": "Espressif Inc.",
+    "30AEA4": "Espressif Inc.",
+    "A4CF12": "Espressif Inc.",
+    "84F3EB": "Espressif Inc.",
     "B827EB": "Raspberry Pi Foundation",
     "DCA632": "Raspberry Pi Trading Ltd",
     "E45F01": "Raspberry Pi Trading Ltd",
     "00E04C": "Realtek Semiconductor",
-    "0013EF": "Kingjon Digital / Realtek",
-    "00904C": "Epigram / Broadcom",
-    "9CEBE8": "BizLink / Dell",
-    "3C970E": "Wistron InfoComm",
+    "0013EF": "Realtek Semiconductor",
+    "00904C": "Broadcom Inc.",
     "00259C": "Cisco-Linksys",
     "C83A35": "Tenda Technology",
-    "001A2B": "Ayecom Technology",
     "DCFB02": "Intel Corporate",
     "8C8D28": "Intel Corporate",
     "340286": "Intel Corporate",
     "A0C589": "Intel Corporate",
+    "04ED33": "Intel Corporate",
     "BC8385": "Microsoft Corporation",
 }
 
@@ -52,7 +49,6 @@ MAC_REGEX = re.compile(r"^[0-9a-fA-F]{2}([:\-][0-9a-fA-F]{2}){5}$")
 
 
 def normalize_token(raw: object) -> str | None:
-    """Làm sạch giá trị địa chỉ từ CSV hoặc tshark (loại bỏ chuỗi rỗng, nan, tách đa giá trị)."""
     if raw is None:
         return None
     s = str(raw).strip()
@@ -60,7 +56,6 @@ def normalize_token(raw: object) -> str | None:
         return None
     if "," in s:
         s = s.split(",", 1)[0].strip()
-    # Trong AWID3 CSV, gói tin ICMP bọc IP trong IP thường nối dạng '192.168.2.130-192.168.2.130'
     if "-" in s and not MAC_REGEX.match(s):
         parts = s.split("-")
         if len(parts) == 2 and parts[0].count(".") == 3:
@@ -69,7 +64,6 @@ def normalize_token(raw: object) -> str | None:
 
 
 def normalize_mac(raw: object) -> str | None:
-    """Chuẩn hóa địa chỉ MAC về dạng chữ thường 'xx:xx:xx:xx:xx:xx'."""
     tok = normalize_token(raw)
     if not tok:
         return None
@@ -80,23 +74,19 @@ def normalize_mac(raw: object) -> str | None:
 
 
 def is_broadcast_or_multicast_mac(mac: str | None) -> bool:
-    """Kiểm tra địa chỉ MAC có phải Broadcast (ff:ff:..), Null (00:00:..) hoặc Multicast (bit I/G = 1) không."""
     norm = normalize_mac(mac)
     if not norm:
         return True
     if norm in ("ff:ff:ff:ff:ff:ff", "00:00:00:00:00:00"):
         return True
-    first_octet = int(norm[:2], 16)
-    return bool(first_octet & 0x01)
+    return bool(int(norm[:2], 16) & 0x01)
 
 
 def is_locally_administered_mac(mac: str | None) -> bool:
-    """Kiểm tra bit U/L = 1 (MAC ngẫu nhiên hóa hoặc đổi bằng macchanger/aireplay-ng)."""
     norm = normalize_mac(mac)
     if not norm or is_broadcast_or_multicast_mac(norm):
         return False
-    first_octet = int(norm[:2], 16)
-    return bool(first_octet & 0x02)
+    return bool(int(norm[:2], 16) & 0x02)
 
 
 @lru_cache(maxsize=1)
@@ -111,8 +101,7 @@ def _load_system_oui() -> dict[str, str]:
                         if "(base 16)" in line:
                             m = line_re.match(line.strip())
                             if m:
-                                prefix = m.group(1).upper()
-                                table.setdefault(prefix, m.group(2).strip())
+                                table.setdefault(m.group(1).upper(), m.group(2).strip())
                 break
             except OSError:
                 continue
@@ -120,7 +109,6 @@ def _load_system_oui() -> dict[str, str]:
 
 
 def lookup_mac_vendor(mac: str | None) -> str | None:
-    """Tra cứu tên hãng sản xuất từ địa chỉ MAC."""
     norm = normalize_mac(mac)
     if not norm:
         return None
@@ -138,7 +126,6 @@ def lookup_mac_vendor(mac: str | None) -> str | None:
 
 
 def estimate_proximity_from_dbm(dbm: float | None) -> str | None:
-    """Ước lượng cự ly tương đối của nguồn phát sóng dựa trên cường độ RSSI (dBm)."""
     if dbm is None:
         return None
     try:

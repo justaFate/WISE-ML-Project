@@ -1,0 +1,50 @@
+                                         Danh mục 13 Loại Tấn công trong AWID3 & Cơ chế Thu thập / Truy vết                                         
+╭────┬──────────────────┬────────────────────────────┬──────────────────────────────┬───────────────────────────────┬──────────────────────────────╮
+│  # │ Nhãn tấn công    │ Tầng giao thức             │ Chế độ thu thập thực tế      │ Dấu hiệu / Cơ chế             │ Trường định danh nguồn chính │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  1 │ Deauth           │ L2 - 802.11 Management     │ Monitor Mode / PCAP          │ Unauthenticated               │ wlan.ta / wlan.sa (check AP  │
+│    │                  │                            │                              │ Deauthentication frame flood  │ MAC spoofing via RSSI)       │
+│    │                  │                            │                              │ (type=0, subtype=12)          │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  2 │ Disas            │ L2 - 802.11 Management     │ Monitor Mode / PCAP          │ Unauthenticated               │ wlan.ta / wlan.sa (check AP  │
+│    │                  │                            │                              │ Disassociation frame flood    │ MAC spoofing via RSSI)       │
+│    │                  │                            │                              │ (type=0, subtype=10)          │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  3 │ (Re)Assoc        │ L2 - 802.11 Management     │ Monitor Mode / PCAP          │ Association / Reassociation   │ wlan.sa -> wlan.bssid        │
+│    │                  │                            │                              │ request flood exhausting AP   │                              │
+│    │                  │                            │                              │ state table                   │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  4 │ RogueAP          │ L2 - 802.11 Beacon/Probe   │ Monitor Mode / PCAP          │ Unauthorized Access Point     │ wlan.bssid / wlan.ta +       │
+│    │                  │                            │                              │ advertising rogue BSSID /     │ Channel & OUI                │
+│    │                  │                            │                              │ open RSN                      │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  5 │ Evil_Twin        │ L2 - 802.11 Beacon/Probe   │ Monitor Mode / PCAP          │ Spoofed AP cloning legitimate │ wlan.bssid / wlan.sa +       │
+│    │                  │                            │                              │ SSID on rogue BSSID / channel │ cloned wlan.ssid             │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  6 │ Krack            │ L2 - WPA2 EAPOL Handshake  │ Monitor Mode / PCAP          │ Key Reinstallation via        │ wlan.sa -> wlan.da (EAPOL    │
+│    │                  │                            │                              │ replayed 4-way handshake      │ replay)                      │
+│    │                  │                            │                              │ Message 3                     │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  7 │ Kr00k            │ L2 - WPA2 CCMP Crypto      │ Monitor Mode (+ WPA2 key) /  │ All-zero Temporal Key         │ wlan.ta / wlan.sa +          │
+│    │                  │                            │ CSV                          │ encryption on buffered frames │ wlan.bssid                   │
+│    │                  │                            │                              │ after disassociation          │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  8 │ SSH              │ L4/L7 - TCP Application    │ Monitor (+ --wpa-key) /      │ High-rate SSH authentication  │ ip.src:srcport + wlan.sa /   │
+│    │                  │                            │ Managed LAN                  │ brute-force over TCP port 22  │ eth.src                      │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│  9 │ Botnet           │ L3-L7 - C2 Traffic         │ Monitor (+ --wpa-key) /      │ Command-and-Control polling   │ ip.src:srcport + wlan.sa /   │
+│    │                  │                            │ Managed LAN                  │ and botnet propagation flows  │ eth.src                      │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│ 10 │ Malware          │ L3-L7 - Payload Delivery   │ Monitor (+ --wpa-key) /      │ Malicious binary transfer and │ ip.src:srcport + wlan.sa /   │
+│    │                  │                            │ Managed LAN                  │ lateral SMB/HTTP sessions     │ eth.src                      │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│ 11 │ SQL_Injection    │ L7 - Web Application       │ Monitor (+ --wpa-key) /      │ Malicious SQL payloads        │ ip.src:srcport ->            │
+│    │                  │                            │ Managed LAN                  │ injected into HTTP URI/body   │ ip.dst:http_port             │
+│    │                  │                            │                              │ parameters                    │                              │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│ 12 │ SSDP             │ L3/L7 - UDP Amplification  │ Monitor (+ --wpa-key) /      │ UPnP M-SEARCH discovery flood │ ip.src:srcport ->            │
+│    │                  │                            │ Managed LAN                  │ / reflection over UDP 1900    │ 239.255.255.250:1900         │
+├────┼──────────────────┼────────────────────────────┼──────────────────────────────┼───────────────────────────────┼──────────────────────────────┤
+│ 13 │ Website_spoofing │ L2/L7 - ARP & DNS Spoofing │ Monitor (+ --wpa-key) /      │ ARP cache poisoning and       │ arp.src.proto_ipv4 / ip.src  │
+│    │                  │                            │ Managed LAN                  │ forged DNS/HTTP redirection   │ + wlan.sa / eth.src          │
+╰────┴──────────────────┴────────────────────────────┴──────────────────────────────┴───────────────────────────────┴──────────────────────────────╯

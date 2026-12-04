@@ -1,4 +1,4 @@
-"""Phân hệ Truy vết Nguồn gốc Tấn công (Source Attribution) và Gom cụm Sự cố An ninh (Incident Aggregation)."""
+"""Multi-layer attack source attribution and temporal incident aggregation."""
 
 from collections import Counter
 from datetime import datetime, timezone
@@ -24,7 +24,6 @@ from shared.oui import (
     normalize_token,
 )
 
-# Phân mức độ nghiêm trọng theo bản chất cuộc tấn công
 ATTACK_SEVERITY: dict[str, str] = {
     "Krack": "CRITICAL",
     "Kr00k": "CRITICAL",
@@ -68,7 +67,6 @@ def _top_valid_values(
     is_mac: bool = False,
     allow_broadcast_mac: bool = False,
 ) -> tuple[str | None, str | None, float]:
-    """Tìm giá trị xuất hiện nhiều nhất trên danh sách cột ưu tiên; lọc bỏ địa chỉ Broadcast/Null khi tìm nguồn MAC."""
     n_total = max(len(rows), 1)
     for col in columns:
         counts: Counter[str] = Counter()
@@ -82,9 +80,7 @@ def _top_valid_values(
                     continue
             else:
                 val = normalize_token(raw)
-                if not val:
-                    continue
-                if val in ("0.0.0.0", "255.255.255.255", "::"):
+                if not val or val in ("0.0.0.0", "255.255.255.255", "::"):
                     continue
             counts[val] += 1
         if counts:
@@ -104,12 +100,15 @@ def _most_common_port(rows: list[dict], cols: list[str]) -> int | None:
     return counts.most_common(1)[0][0] if counts else None
 
 
-def attribute_incident_frames(rows: list[dict], attack_label: str) -> dict:
-    """Quy kết nguồn gốc, mục tiêu và ngữ cảnh vô tuyến cho một cụm khung tin tấn công."""
-    bssid_col, bssid_val, _ = _top_valid_values(rows, ["wlan.bssid"], is_mac=True, allow_broadcast_mac=False)
+def attribute_incident_frames(
+    rows: list[dict],
+    attack_label: str,
+    extra_notes: list[str] | None = None,
+) -> dict:
+    """Extract attacker source, victim target, and RF metadata for an incident cluster."""
+    _, bssid_val, _ = _top_valid_values(rows, ["wlan.bssid"], is_mac=True, allow_broadcast_mac=False)
     _, ssid_val, _ = _top_valid_values(rows, ["wlan.ssid"], is_mac=False)
 
-    # Kênh vô tuyến: lấy trực tiếp wlan_radio.channel hoặc quy đổi từ tần số MHz
     channels: Counter[int] = Counter()
     for r in rows:
         ch = _parse_float(r.get("wlan_radio.channel"))
@@ -122,7 +121,6 @@ def attribute_incident_frames(rows: list[dict], attack_label: str) -> dict:
                 channels[conv] += 1
     channel = channels.most_common(1)[0][0] if channels else None
 
-    # Cường độ sóng RSSI (dBm): hỗ trợ cả trường AWID3 và trường radiotap trực tiếp từ tshark
     dbm_vals = []
     for r in rows:
         v = _parse_float(r.get("wlan_radio.signal_dbm"))
@@ -136,13 +134,12 @@ def attribute_incident_frames(rows: list[dict], attack_label: str) -> dict:
     src_port = _most_common_port(rows, ["tcp.srcport", "udp.srcport"])
     dst_port = _most_common_port(rows, ["tcp.dstport", "udp.dstport"])
 
-    # Quy tắc chọn nguồn & đích theo tầng giao thức của cuộc tấn công
     if attack_label in NETWORK_LAYER_LABELS:
         src_col, src_val, src_share = _top_valid_values(
             rows, ["ip.src", "ipv6.src", "arp.src.proto_ipv4"], is_mac=False
         )
         src_mac_col, src_mac, mac_share = _top_valid_values(
-            rows, ["wlan.sa", "wlan.ta", "arp.src.hw_mac"], is_mac=True, allow_broadcast_mac=False
+            rows, ["wlan.sa", "wlan.ta", "eth.src", "arp.src.hw_mac"], is_mac=True, allow_broadcast_mac=False
         )
         if src_val is None and src_mac is not None:
             src_col, src_val, src_share = src_mac_col, src_mac, mac_share
@@ -151,13 +148,13 @@ def attribute_incident_frames(rows: list[dict], attack_label: str) -> dict:
             rows, ["ip.dst", "ipv6.dst", "arp.dst.proto_ipv4"], is_mac=False
         )
         dst_mac_col, dst_mac, _ = _top_valid_values(
-            rows, ["wlan.da", "wlan.ra", "arp.dst.hw_mac"], is_mac=True, allow_broadcast_mac=True
+            rows, ["wlan.da", "wlan.ra", "eth.dst", "arp.dst.hw_mac"], is_mac=True, allow_broadcast_mac=True
         )
         if dst_val is None and dst_mac is not None:
             dst_col, dst_val = dst_mac_col, dst_mac
     elif attack_label in IMPERSONATION_LABELS:
         src_col, src_val, src_share = _top_valid_values(
-            rows, ["wlan.ta", "wlan.sa"], is_mac=True, allow_broadcast_mac=False
+            rows, ["wlan.ta", "wlan.sa", "wlan.bssid"], is_mac=True, allow_broadcast_mac=False
         )
         src_mac = src_val
         dst_col, dst_val, _ = _top_valid_values(
@@ -166,15 +163,15 @@ def attribute_incident_frames(rows: list[dict], attack_label: str) -> dict:
         dst_mac = normalize_mac(dst_val)
     else:
         src_col, src_val, src_share = _top_valid_values(
-            rows, ["wlan.sa", "wlan.ta", "ip.src"], is_mac=False
+            rows, ["wlan.sa", "wlan.ta", "eth.src", "ip.src"], is_mac=False
         )
         src_mac = normalize_mac(src_val)
         if not src_mac:
             _, src_mac, _ = _top_valid_values(
-                rows, ["wlan.sa", "wlan.ta"], is_mac=True, allow_broadcast_mac=False
+                rows, ["wlan.sa", "wlan.ta", "eth.src"], is_mac=True, allow_broadcast_mac=False
             )
         dst_col, dst_val, _ = _top_valid_values(
-            rows, ["wlan.da", "wlan.ra", "ip.dst"], is_mac=False
+            rows, ["wlan.da", "wlan.ra", "eth.dst", "ip.dst"], is_mac=False
         )
         dst_mac = normalize_mac(dst_val)
 
@@ -183,21 +180,22 @@ def attribute_incident_frames(rows: list[dict], attack_label: str) -> dict:
     bssid_vendor = lookup_mac_vendor(bssid_val) if bssid_val else None
 
     impersonation = attack_label in IMPERSONATION_LABELS
-    note = None
-    if attack_label in ("Deauth", "Disas", "Kr00k"):
-        if src_mac and bssid_val and src_mac == bssid_val:
+    note = extra_notes[0] if extra_notes else None
+    if note is None:
+        if attack_label in ("Deauth", "Disas", "Kr00k"):
+            if src_mac and bssid_val and src_mac == bssid_val:
+                note = (
+                    f"Mạo danh MAC của AP ({bssid_val}) để phát khung ngắt kết nối "
+                    f"(cự ly ước lượng: {estimate_proximity_from_dbm(dbm_median) or 'N/A'}, RSSI={dbm_median} dBm)."
+                )
+            else:
+                note = "Khung quản trị 802.11 không xác thực; địa chỉ MAC nguồn có thể bị giả mạo (MAC Spoofing)."
+        elif attack_label in ("Evil_Twin", "RogueAP"):
             note = (
-                f"Mạo danh địa chỉ MAC của AP ({bssid_val}) để phát khung ngắt kết nối "
-                f"(kiểm tra thiết bị phát sóng lạ ở cự ly '{estimate_proximity_from_dbm(dbm_median) or 'N/A'}', RSSI={dbm_median} dBm)."
+                f"Điểm truy cập giả mạo / trái phép phát BSSID={bssid_val or src_mac or 'N/A'}"
+                + (f" nhái SSID='{ssid_val}'" if ssid_val else "")
+                + (f" trên kênh {channel}." if channel else ".")
             )
-        else:
-            note = "Khung quản trị 802.11 không xác thực; địa chỉ MAC nguồn có thể bị giả mạo (MAC Spoofing)."
-    elif attack_label in ("Evil_Twin", "RogueAP"):
-        note = (
-            f"Điểm truy cập giả mạo / trái phép phát BSSID={bssid_val or src_mac or 'N/A'}"
-            + (f" nhái SSID='{ssid_val}'" if ssid_val else "")
-            + (f" trên kênh {channel}." if channel else ".")
-        )
 
     return {
         "source": {
@@ -233,9 +231,11 @@ def build_incidents_from_predictions(
     confidences: np.ndarray,
     minimum_confidence: float = 0.55,
     gap_seconds: float = 2.0,
+    context_notes: dict[int, str] | None = None,
 ) -> list[dict]:
-    """Gom nhóm các khung tin tấn công vượt ngưỡng tin cậy thành danh sách Sự cố (Incidents) theo trình tự thời gian."""
-    attack_records: list[tuple[float, int, int, float, dict]] = []
+    """Group frame-level attack predictions above confidence threshold into time-ordered incidents."""
+    notes_map = context_notes or {}
+    attack_records: list[tuple[float, int, int, float, dict, str | None]] = []
     fallback_clock = 0.0
 
     for idx, (cls_idx, conf) in enumerate(zip(predicted_indices, confidences)):
@@ -248,21 +248,20 @@ def build_incidents_from_predictions(
         if ts is None:
             fallback_clock += 0.01
             ts = fallback_clock
-        attack_records.append((ts, idx, cls_id, conf_f, row))
+        attack_records.append((ts, idx, cls_id, conf_f, row, notes_map.get(idx)))
 
     if not attack_records:
         return []
 
     attack_records.sort(key=lambda item: (item[0], item[1]))
 
-    # Gom cụm riêng theo từng loại tấn công dựa trên khoảng nghỉ gap_seconds
-    by_class: dict[int, list[tuple[float, int, int, float, dict]]] = {}
+    by_class: dict[int, list[tuple[float, int, int, float, dict, str | None]]] = {}
     for rec in attack_records:
         by_class.setdefault(rec[2], []).append(rec)
 
     raw_incidents: list[dict] = []
     for cls_id, items in by_class.items():
-        clusters: list[list[tuple[float, int, int, float, dict]]] = [[items[0]]]
+        clusters: list[list[tuple[float, int, int, float, dict, str | None]]] = [[items[0]]]
         for rec in items[1:]:
             if rec[0] - clusters[-1][-1][0] > gap_seconds:
                 clusters.append([rec])
@@ -275,7 +274,8 @@ def build_incidents_from_predictions(
             t_end = cluster[-1][0]
             confs = [c[3] for c in cluster]
             cluster_rows = [c[4] for c in cluster]
-            attr = attribute_incident_frames(cluster_rows, label)
+            cluster_notes = [c[5] for c in cluster if c[5]]
+            attr = attribute_incident_frames(cluster_rows, label, extra_notes=cluster_notes)
             raw_incidents.append({
                 "_sort_ts": t_start,
                 "time_start": _to_iso_utc(t_start),
@@ -297,22 +297,18 @@ def build_incidents_from_predictions(
 
 
 def format_source_summary(incident: dict) -> str:
-    """Định dạng ngắn gọn nguồn tấn công để hiển thị trên bảng CLI và tệp log."""
     src = incident.get("source")
     if not src or not src.get("value"):
         return "Không xác định"
     val = src["value"]
     port = f":{src['port']}" if src.get("port") and not normalize_mac(val) else ""
-    mac_extra = ""
-    if not normalize_mac(val) and src.get("mac"):
-        mac_extra = f" [{src['mac']}]"
+    mac_extra = f" [{src['mac']}]" if not normalize_mac(val) and src.get("mac") else ""
     vendor = f" ({src['vendor']})" if src.get("vendor") and src["vendor"] != "Unknown Vendor" else ""
     tag = " [Mạo danh AP]" if incident.get("impersonation") else ""
     return f"{src['column']}={val}{port}{mac_extra}{vendor}{tag}"
 
 
 def format_target_summary(incident: dict) -> str:
-    """Định dạng ngắn gọn đích bị nhắm tới để hiển thị trên bảng CLI."""
     tgt = incident.get("target")
     if not tgt or not tgt.get("value"):
         return incident.get("bssid") or "N/A"

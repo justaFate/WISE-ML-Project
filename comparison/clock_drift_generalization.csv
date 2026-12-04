@@ -1,0 +1,4 @@
+model,csv_session_accuracy,clock_invariant_live_accuracy,accuracy_shift,csv_session_macro_f1,clock_invariant_live_macro_f1,macro_f1_shift,live_mean_confidence
+lightgbm,0.8343,0.8543,0.02,0.8362,0.8604,0.0242,0.9384
+random_forest,0.7414,0.4186,-0.3229,0.7401,0.3389,-0.4012,0.4715
+mlp,0.78,0.4443,-0.3357,0.7932,0.3427,-0.4505,0.9599

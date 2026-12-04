@@ -1,0 +1,3 @@
+model,numeric_only_accuracy,typed_pipeline_accuracy,numeric_only_macro_f1,typed_pipeline_macro_f1,delta_macro_f1,numeric_only_kr00k_f1,typed_pipeline_kr00k_f1,numeric_only_sqli_f1,typed_pipeline_sqli_f1,numeric_only_botnet_f1,typed_pipeline_botnet_f1
+LightGBM,0.9483,0.9785,0.7345,0.8331,0.0986,0.0,0.9512,0.0362,0.6434,0.5203,0.9827
+MLP,0.9601,0.9536,0.7478,0.8011,0.0533,0.0,0.0,0.1959,0.5566,0.9518,0.9249

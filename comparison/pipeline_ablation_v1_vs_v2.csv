@@ -1,3 +1,0 @@
-model,v1_accuracy,v2_accuracy,v1_macro_f1,v2_macro_f1,delta_macro_f1,v1_kr00k_f1,v2_kr00k_f1,v1_sqli_f1,v2_sqli_f1,v1_botnet_f1,v2_botnet_f1
-LightGBM,0.9483,0.9785,0.7345,0.8331,0.0986,0.0,0.9512,0.0362,0.6434,0.5203,0.9827
-MLP,0.9601,0.9536,0.7478,0.8011,0.0533,0.0,0.0,0.1959,0.5566,0.9518,0.9249

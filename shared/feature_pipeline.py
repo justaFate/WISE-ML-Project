@@ -1,11 +1,10 @@
-"""Đường ống chuẩn hóa đặc trưng dùng chung cho huấn luyện và suy luận thời gian thực (CSV / PCAP / Live tshark)."""
+"""Feature normalization pipeline for batch DataFrames and streaming packet dictionaries."""
 
 import math
 import numpy as np
 
 FLOAT32_LIMIT = 1e30
 
-# Các trường đồng hồ phiên đo dễ gây trôi phân phối (Timestamp Drift) khi bắt gói thực tế năm 2026 so với AWID3 (2020)
 SESSION_CLOCK_COLUMNS = frozenset({
     "frame.time",
     "frame.time_relative",
@@ -16,6 +15,10 @@ SESSION_CLOCK_COLUMNS = frozenset({
     "wlan_radio.start_tsf",
     "wlan_radio.timestamp",
     "tcp.time_relative",
+})
+
+PROTOCOL_PRESENCE_COLUMNS = frozenset({
+    "ssdp", "arp", "dns", "dhcp", "mdns", "nbns", "llc", "eapol", "http",
 })
 
 
@@ -29,13 +32,39 @@ def _clamp_float32(val: float) -> float:
     return val
 
 
+def adapt_ethernet_row_if_needed(row: dict) -> dict:
+    """Normalize decrypted Ethernet or Open-WLAN L3 Data frames to match WPA2-decrypted training headers."""
+    has_l3 = bool(row.get("ip.src") or row.get("ipv6.src") or row.get("arp.src.proto_ipv4"))
+    if row.get("wlan.fc.type") not in (None, ""):
+        if str(row.get("wlan.fc.type")).strip() == "2" and has_l3:
+            if str(row.get("wlan.fc.protected", "")).strip().lower() in ("0", "false", ""):
+                adapted = dict(row)
+                adapted["wlan.fc.protected"] = "1"
+                return adapted
+        return row
+    if not (row.get("eth.src") or has_l3):
+        return row
+    adapted = dict(row)
+    adapted.setdefault("frame.encap_type", "23")
+    adapted["wlan.fc.type"] = "2"
+    adapted["wlan.fc.subtype"] = "8"
+    adapted["wlan.fc.ds"] = "0x01"
+    adapted["wlan.fc.protected"] = "1"
+    adapted["llc"] = "llc"
+    if adapted.get("eth.src") and not adapted.get("wlan.sa"):
+        adapted["wlan.sa"] = adapted["eth.src"]
+    if adapted.get("eth.dst") and not adapted.get("wlan.da"):
+        adapted["wlan.da"] = adapted["eth.dst"]
+    return adapted
+
+
 def convert_dataframe_to_float32(
     df,
     feature_cols: list[str],
     cat_maps: dict,
     fit_cats: bool = False,
 ) -> np.ndarray:
-    """Chuyển đổi DataFrame đặc trưng sang ma trận float32 (hỗ trợ số, hex 0x..., boolean, text)."""
+    """Convert a feature DataFrame (numeric, hex, boolean, categorical) into a float32 matrix."""
     import pandas as pd
 
     n_rows = len(df)
@@ -48,8 +77,7 @@ def convert_dataframe_to_float32(
             out[:, i] = s.to_numpy(dtype=np.float32)
             continue
         if pd.api.types.is_numeric_dtype(s):
-            arr = s.to_numpy(dtype=np.float64, na_value=np.nan)
-            arr = np.clip(arr, -FLOAT32_LIMIT, FLOAT32_LIMIT)
+            arr = np.clip(s.to_numpy(dtype=np.float64, na_value=np.nan), -FLOAT32_LIMIT, FLOAT32_LIMIT)
             out[:, i] = arr.astype(np.float32)
             continue
 
@@ -98,7 +126,7 @@ def convert_dataframe_to_float32(
 
 
 class LiveFeatureProcessor:
-    """Bộ tiền xử lý thời gian thực cho các gói tin đọc từ CSV, PCAP hoặc luồng trực tiếp tshark."""
+    """Real-time feature encoder converting packet dictionaries into model-ready float32 arrays."""
 
     def __init__(
         self,
@@ -145,8 +173,10 @@ class LiveFeatureProcessor:
                 mapped = cmap.get(s)
                 if mapped is not None:
                     return float(mapped)
-                # Đối với cột giao thức mức cờ (như ssdp, dns, arp...) khi tshark xuất tên giao thức
-                return 1.0 if default_v == 0.0 and col_name in ("ssdp", "arp", "dns", "dhcp", "mdns", "nbns", "llc") else default_v
+                if col_name in PROTOCOL_PRESENCE_COLUMNS and cmap:
+                    return float(next(iter(cmap.values())))
+            elif col_name in PROTOCOL_PRESENCE_COLUMNS:
+                return 1.0
             return default_v
 
     def transform_batch(
@@ -154,7 +184,8 @@ class LiveFeatureProcessor:
         raw_rows: list[dict],
         suppress_session_clocks: bool = False,
     ) -> np.ndarray:
-        n_rows = len(raw_rows)
+        prepared = [adapt_ethernet_row_if_needed(r) for r in raw_rows] if suppress_session_clocks else raw_rows
+        n_rows = len(prepared)
         n_cols = len(self.feature_columns)
         X = np.empty((n_rows, n_cols), dtype=np.float32)
 
@@ -166,9 +197,8 @@ class LiveFeatureProcessor:
             if suppress_session_clocks and col_name in SESSION_CLOCK_COLUMNS:
                 X[:, c_idx] = default_v
                 continue
-            for r_idx, row in enumerate(raw_rows):
+            for r_idx, row in enumerate(prepared):
                 raw_val = row.get(col_name)
-                # Tương thích chéo giữa radiotap.dbm_antsignal và wlan_radio.signal_dbm khi bắt gói qua card thực
                 if (raw_val is None or raw_val == "") and col_name == "wlan_radio.signal_dbm":
                     raw_val = row.get("radiotap.dbm_antsignal")
                 if raw_val is None or raw_val == "":

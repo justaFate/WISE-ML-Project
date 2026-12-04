@@ -1,2 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "awid3-wids"
+version = "1.0.0"
+description = "Machine Learning Wireless Intrusion Detection and Attack Source Attribution CLI on AWID3"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26.0",
+    "pandas>=2.1.0",
+    "pyarrow>=15.0.0",
+    "scikit-learn>=1.5.0",
+    "lightgbm>=4.3.0",
+    "joblib>=1.3.0",
+    "matplotlib>=3.8.0",
+    "rich>=13.7.0",
+]
+
+[project.scripts]
+wids = "tools.wids_cli:main"
+
+[tool.setuptools.packages.find]
+include = ["shared*", "tools*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

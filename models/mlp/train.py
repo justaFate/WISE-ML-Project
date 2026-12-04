@@ -342,7 +342,7 @@ def main():
 
     model_mb = model_file.stat().st_size / (1024 * 1024)
     meta_mb = meta_file.stat().st_size / (1024 * 1024)
-    print(f"\n[SUCCESS] model.joblib: {model_mb:.1f} MB | metadata.json: {meta_mb:.1f} MB (cả hai phải < 100 MB)", flush=True)
+    print(f"\n[SUCCESS] model.joblib: {model_mb:.1f} MB | metadata.json: {meta_mb:.1f} MB", flush=True)
     print(f"[SUCCESS] Artifacts: {ARTIFACTS_DIR}", flush=True)
     print(f"[SUCCESS] Evidence: {EVIDENCE_DIR}", flush=True)
 

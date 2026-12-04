@@ -1,6 +1,5 @@
-"""Phân hệ thu thập khung tin không dây qua TShark (Live Monitor Mode & PCAP/CAP) và tích hợp bộ công cụ Aircrack-ng."""
+"""TShark packet extraction (live interfaces & PCAP/CAP files) and Aircrack-ng Monitor Mode management."""
 
-import csv
 from functools import lru_cache
 from pathlib import Path
 import re
@@ -16,9 +15,8 @@ from shared.oui import normalize_mac
 
 @lru_cache(maxsize=1)
 def _supported_tshark_fields() -> set[str]:
-    """Lấy tập toàn bộ trường (F) và giao thức (P) hợp lệ của phiên bản tshark trên hệ thống."""
     if not shutil.which("tshark"):
-        raise RuntimeError("Chưa cài đặt 'tshark'. Vui lòng cài gói wireshark/tshark trước.")
+        raise RuntimeError("'tshark' is not installed. Please install wireshark-cli / tshark.")
     output = subprocess.check_output(["tshark", "-G", "fields"], stderr=subprocess.DEVNULL, text=True)
     supported = set()
     for line in output.splitlines():
@@ -29,7 +27,6 @@ def _supported_tshark_fields() -> set[str]:
 
 
 def get_valid_tshark_fields(requested_fields: list[str], include_metadata: bool = True) -> list[str]:
-    """Kết hợp các trường đặc trưng ML và các trường truy vết nguồn gốc (MAC/IP/BSSID/Channel/RSSI) không trùng lặp."""
     supported = _supported_tshark_fields()
     combined: list[str] = []
     seen: set[str] = set()
@@ -41,8 +38,19 @@ def get_valid_tshark_fields(requested_fields: list[str], include_metadata: bool 
     return combined
 
 
+def _wpa_decryption_args(wpa_keys: list[str] | None) -> list[str]:
+    if not wpa_keys:
+        return []
+    args = ["-o", "wlan.enable_decryption:TRUE"]
+    for key_spec in wpa_keys:
+        cleaned = key_spec.strip()
+        if cleaned:
+            args.extend(["-o", f'uat:80211_keys:"wpa-pwd","{cleaned}"'])
+    return args
+
+
 class BssidSsidCache:
-    """Bộ nhớ đệm ánh xạ thụ động BSSID -> SSID từ khung Beacon/Probe hoặc từ tệp CSV của airodump-ng."""
+    """Passively maps BSSID -> SSID from 802.11 Beacon/Probe frames or airodump-ng CSV tables."""
 
     def __init__(self):
         self._map: dict[str, str] = {}
@@ -52,7 +60,6 @@ class BssidSsidCache:
         s = raw_ssid.strip()
         if not s or s.lower() in ("<missing>", "nan", "none"):
             return ""
-        # TShark 4.x xuất wlan.ssid dạng chuỗi bytes thập lục phân (FT_BYTES), ví dụ '436f7270...' -> 'Corp...'
         if len(s) >= 4 and len(s) % 2 == 0 and all(c in "0123456789abcdefABCDEF" for c in s):
             try:
                 decoded = bytes.fromhex(s).decode("utf-8")
@@ -63,7 +70,6 @@ class BssidSsidCache:
         return s
 
     def load_airodump_csv(self, csv_path: str | Path) -> int:
-        """Đọc phần bảng Access Point từ tệp *-01.csv do 'airodump-ng -w' sinh ra."""
         path = Path(csv_path)
         if not path.is_file():
             return 0
@@ -71,10 +77,10 @@ class BssidSsidCache:
         with path.open("r", encoding="utf-8", errors="ignore") as f:
             for line in f:
                 s = line.strip()
-                if not s or s.startswith("Station MAC"):
-                    if s.startswith("Station MAC"):
-                        break
+                if not s:
                     continue
+                if s.startswith("Station MAC"):
+                    break
                 if s.startswith("BSSID"):
                     continue
                 parts = [p.strip() for p in line.split(",")]
@@ -87,7 +93,6 @@ class BssidSsidCache:
         return added
 
     def observe_and_enrich(self, row: dict) -> dict:
-        """Ghi nhận SSID nếu có trong gói Beacon/Assoc và tự động điền SSID cho các gói Deauth/Data cùng BSSID."""
         bssid = normalize_mac(row.get("wlan.bssid"))
         ssid = self._decode_ssid(row.get("wlan.ssid") or "")
         if ssid:
@@ -105,21 +110,22 @@ def extract_pcap_rows(
     airodump_csv: str | Path | None = None,
     display_filter: str | None = None,
     max_packets: int | None = None,
+    wpa_keys: list[str] | None = None,
 ) -> list[dict]:
-    """Trích xuất danh sách gói tin kèm đầy đủ trường ML & Truy vết từ tệp .pcap / .pcapng / .cap (airodump-ng)."""
+    """Extract feature and attribution dictionaries from .pcap / .pcapng / .cap capture files."""
     path = Path(pcap_path)
     if not path.is_file():
-        raise FileNotFoundError(f"Không tìm thấy tệp bắt gói: {path}")
+        raise FileNotFoundError(f"Capture file not found: {path}")
 
     valid_fields = get_valid_tshark_fields(feature_columns, include_metadata=True)
     if not valid_fields:
-        raise RuntimeError("Không tìm thấy trường tshark hợp lệ nào.")
+        raise RuntimeError("No valid tshark fields matched model schema.")
 
-    # Truyền luồng byte qua stdin ('-r -') để tránh lỗi phân quyền thư mục / AppArmor của dumpcap/tshark trên Ubuntu/Kali
     cmd = [
         "tshark",
         "-r", "-",
         "-n",
+        *_wpa_decryption_args(wpa_keys),
         "-T", "fields",
         "-E", "separator=\t",
         "-E", "occurrence=f",
@@ -135,7 +141,6 @@ def extract_pcap_rows(
     if airodump_csv:
         ssid_cache.load_airodump_csv(airodump_csv)
     else:
-        # Tự động tìm tệp <prefix>.csv cùng tên nếu người dùng truyền tệp <prefix>.cap từ airodump-ng
         sibling_csv = path.with_suffix(".csv")
         if sibling_csv.is_file():
             ssid_cache.load_airodump_csv(sibling_csv)
@@ -158,45 +163,60 @@ def extract_pcap_rows(
                 rows.append(ssid_cache.observe_and_enrich(row))
         _, stderr_text = proc.communicate()
     if proc.returncode != 0 and not rows:
-        raise RuntimeError(f"Lỗi khi đọc tệp PCAP qua tshark: {stderr_text.strip()}")
+        raise RuntimeError(f"Failed to read PCAP via tshark: {stderr_text.strip()}")
     return rows
 
 
 class AircrackMonitorManager:
-    """Tiện ích kiểm tra và điều khiển card Wi-Fi Monitor Mode tích hợp với airmon-ng và iw."""
+    """Inspects network interfaces and manages IEEE 802.11 Monitor Mode via airmon-ng and iw."""
 
     CHANNELS_24GHZ = (1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13)
     CHANNELS_5GHZ = (36, 40, 44, 48, 149, 153, 157, 161, 165)
 
     @staticmethod
     def list_wireless_interfaces() -> list[dict]:
-        """Liệt kê các card mạng không dây hiện có trên hệ thống cùng chế độ (managed / monitor) và kênh."""
-        if not shutil.which("iw"):
-            return []
-        try:
-            out = subprocess.check_output(["iw", "dev"], stderr=subprocess.DEVNULL, text=True)
-        except (subprocess.SubprocessError, OSError):
-            return []
-
         interfaces: list[dict] = []
-        current: dict | None = None
-        for raw_line in out.splitlines():
-            line = raw_line.strip()
-            if line.startswith("Interface "):
+        seen_names: set[str] = set()
+        if shutil.which("iw"):
+            try:
+                out = subprocess.check_output(["iw", "dev"], stderr=subprocess.DEVNULL, text=True)
+                current: dict | None = None
+                for raw_line in out.splitlines():
+                    line = raw_line.strip()
+                    if line.startswith("Interface "):
+                        if current:
+                            interfaces.append(current)
+                            seen_names.add(current["interface"])
+                        current = {"interface": line.split()[1], "type": "wireless", "channel": None, "addr": None}
+                    elif current is not None:
+                        if line.startswith("type "):
+                            current["type"] = line.split()[1]
+                        elif line.startswith("addr "):
+                            current["addr"] = line.split()[1]
+                        elif line.startswith("channel "):
+                            m = re.match(r"channel\s+(\d+)", line)
+                            if m:
+                                current["channel"] = int(m.group(1))
                 if current:
                     interfaces.append(current)
-                current = {"interface": line.split()[1], "type": "unknown", "channel": None, "addr": None}
-            elif current is not None:
-                if line.startswith("type "):
-                    current["type"] = line.split()[1]
-                elif line.startswith("addr "):
-                    current["addr"] = line.split()[1]
-                elif line.startswith("channel "):
-                    m = re.match(r"channel\s+(\d+)", line)
-                    if m:
-                        current["channel"] = int(m.group(1))
-        if current:
-            interfaces.append(current)
+                    seen_names.add(current["interface"])
+            except (subprocess.SubprocessError, OSError):
+                pass
+
+        sys_net = Path("/sys/class/net")
+        if sys_net.is_dir():
+            for dev in sorted(sys_net.iterdir()):
+                if dev.name == "lo" or dev.name in seen_names:
+                    continue
+                addr_file = dev / "address"
+                mac = addr_file.read_text(encoding="utf-8").strip() if addr_file.is_file() else None
+                is_wlan = (dev / "wireless").exists() or (dev / "phy80211").exists()
+                interfaces.append({
+                    "interface": dev.name,
+                    "type": "wireless" if is_wlan else "ethernet/lan",
+                    "channel": None,
+                    "addr": mac,
+                })
         return interfaces
 
     @classmethod
@@ -208,9 +228,8 @@ class AircrackMonitorManager:
 
     @staticmethod
     def start_monitor_mode(interface: str, channel: int | None = None, kill_conflicting: bool = False) -> str:
-        """Kích hoạt chế độ Monitor Mode bằng airmon-ng (yêu cầu quyền root/sudo)."""
         if not shutil.which("airmon-ng"):
-            raise RuntimeError("Chưa cài đặt bộ công cụ 'aircrack-ng' (thiếu lệnh airmon-ng).")
+            raise RuntimeError("'airmon-ng' not found. Please install aircrack-ng.")
         if kill_conflicting:
             subprocess.run(["airmon-ng", "check", "kill"], check=False)
         cmd = ["airmon-ng", "start", interface]
@@ -218,9 +237,8 @@ class AircrackMonitorManager:
             cmd.append(str(int(channel)))
         res = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if res.returncode != 0:
-            raise RuntimeError(f"airmon-ng start thất bại (hãy chạy với sudo): {res.stderr.strip() or res.stdout.strip()}")
+            raise RuntimeError(f"airmon-ng start failed (run with sudo): {res.stderr.strip() or res.stdout.strip()}")
 
-        # Nhận diện tên giao diện mới (ví dụ wlan0 -> wlan0mon)
         for info in AircrackMonitorManager.list_wireless_interfaces():
             if info["type"] == "monitor" and (info["interface"] == interface or info["interface"].startswith(interface)):
                 return info["interface"]
@@ -231,10 +249,10 @@ class AircrackMonitorManager:
     @staticmethod
     def stop_monitor_mode(interface: str) -> None:
         if not shutil.which("airmon-ng"):
-            raise RuntimeError("Chưa cài đặt 'airmon-ng'.")
+            raise RuntimeError("'airmon-ng' not found.")
         res = subprocess.run(["airmon-ng", "stop", interface], capture_output=True, text=True, check=False)
         if res.returncode != 0:
-            raise RuntimeError(f"airmon-ng stop thất bại: {res.stderr.strip() or res.stdout.strip()}")
+            raise RuntimeError(f"airmon-ng stop failed: {res.stderr.strip() or res.stdout.strip()}")
 
     @staticmethod
     def set_channel(interface: str, channel: int) -> bool:
@@ -255,15 +273,13 @@ class AircrackMonitorManager:
         channels: tuple[int, ...] | list[int] | None = None,
         interval_sec: float = 0.8,
     ) -> tuple[threading.Event, threading.Thread]:
-        """Khởi chạy luồng nhảy kênh tự động (tương tự airodump-ng) khi giám sát đa kênh."""
         hop_list = tuple(channels) if channels else cls.CHANNELS_24GHZ
         stop_event = threading.Event()
 
         def _worker():
             idx = 0
             while not stop_event.is_set():
-                ch = hop_list[idx % len(hop_list)]
-                cls.set_channel(interface, ch)
+                cls.set_channel(interface, hop_list[idx % len(hop_list)])
                 idx += 1
                 stop_event.wait(interval_sec)
 
@@ -273,14 +289,21 @@ class AircrackMonitorManager:
 
 
 class WirelessSniffer:
-    """Bộ bắt gói trực tiếp thời gian thực trên card Wi-Fi Monitor Mode qua tshark."""
+    """Streams live packets from a Monitor Mode or Managed/LAN interface via tshark."""
 
-    def __init__(self, interface: str, feature_columns: list[str], display_filter: str | None = None):
+    def __init__(
+        self,
+        interface: str,
+        feature_columns: list[str],
+        display_filter: str | None = None,
+        wpa_keys: list[str] | None = None,
+    ):
         self.interface = interface
         self.display_filter = display_filter
+        self.wpa_keys = wpa_keys
         self.valid_fields = get_valid_tshark_fields(feature_columns, include_metadata=True)
         if not self.valid_fields:
-            raise RuntimeError("Không tìm thấy trường tshark hợp lệ nào khớp với metadata.json!")
+            raise RuntimeError("No valid tshark fields matched model metadata.")
         self.ssid_cache = BssidSsidCache()
 
     def stream_packets(self, duration_sec: int | None = None, max_packets: int | None = None) -> Iterator[dict]:
@@ -289,6 +312,7 @@ class WirelessSniffer:
             "-i", self.interface,
             "-l",
             "-n",
+            *_wpa_decryption_args(self.wpa_keys),
             "-T", "fields",
             "-E", "separator=\t",
             "-E", "occurrence=f",
@@ -307,8 +331,8 @@ class WirelessSniffer:
             assert proc.stdout is not None
             for line in proc.stdout:
                 vals = line.rstrip("\r\n").split("\t")
-                if len(vals) == len(self.valid_fields):
-                    row = dict(zip(self.valid_fields, vals))
+                if len(vals) == len(valid_fields := self.valid_fields):
+                    row = dict(zip(valid_fields, vals))
                     if not row.get("frame.time_epoch"):
                         row["frame.time_epoch"] = f"{time.time():.6f}"
                     yield self.ssid_cache.observe_and_enrich(row)

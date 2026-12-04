@@ -1,4 +1,4 @@
-"""Tiện ích chuẩn bị dữ liệu AWID3: chuyển đổi CSV -> Parquet, sinh Data Card và chia tách theo thời gian (Anti-Leakage Temporal Split)."""
+"""AWID3 CSV-to-Parquet conversion, data card generation, and chronological dataset splitting."""
 
 import re
 from pathlib import Path
@@ -15,17 +15,17 @@ def _sort_key(path: Path):
 
 
 def convert_csv_folder_to_parquet(source_dir: str | Path, output_dir: str | Path) -> None:
-    """Chuyển đổi thư mục chứa các tệp CSV gốc của AWID3 sang Parquet (nén ZSTD) kèm thống kê Data Card."""
+    """Convert raw AWID3 CSV captures into ZSTD-compressed Parquet files and export summary data cards."""
     source, output = Path(source_dir), Path(output_dir)
     files = sorted(source.rglob("*.csv"), key=_sort_key)
     if not files:
-        raise FileNotFoundError(f"Không tìm thấy tệp .csv nào dưới {source}")
+        raise FileNotFoundError(f"No .csv files found under {source}")
 
     file_rows, column_stats = [], {}
     for path in files:
         dataframe = pd.read_csv(path, encoding="ISO-8859-1", low_memory=False)
         if LABEL_COLUMN not in dataframe:
-            raise ValueError(f"{path}: thiếu cột {LABEL_COLUMN}")
+            raise ValueError(f"{path}: missing required column '{LABEL_COLUMN}'")
         destination = output / path.parent.name / (path.stem + ".parquet")
         destination.parent.mkdir(parents=True, exist_ok=True)
         dataframe.to_parquet(destination, compression="zstd", index=False)
@@ -66,7 +66,7 @@ def assign_temporal_splits(
     train_cap_per_label: int | None = None,
     seed: int = SEED,
 ) -> np.ndarray:
-    """Chia tập dữ liệu theo trật tự thời gian trong từng nhãn (0=train, 1=val, 2=test, -1=bỏ qua)."""
+    """Assign per-class chronological indices (0=train, 1=val, 2=test, -1=excluded)."""
     split = np.full(len(labels), -1, dtype="int8")
     generator = np.random.default_rng(seed)
     for label in pd.unique(labels):
@@ -93,7 +93,7 @@ def split_parquet_temporal(
     gap_fraction: float = 0.0,
     batch_size: int = 200_000,
 ) -> dict[str, int]:
-    """Chia tệp Parquet AWID3 theo luồng sang train.parquet, val.parquet, test.parquet."""
+    """Stream-partition an AWID3 Parquet file into train.parquet, val.parquet, and test.parquet."""
     import pyarrow as pa
     import pyarrow.parquet as pq
 

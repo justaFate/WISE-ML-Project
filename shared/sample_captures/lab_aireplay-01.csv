@@ -1,6 +1,0 @@
-
-BSSID, First time seen, Last time seen, channel, Speed, Privacy, Cipher, Authentication, Power, # beacons, # IV, LAN IP, ID-length, ESSID, Key
-0C:9D:92:54:FE:34, 2026-12-04 13:30:00, 2026-12-04 13:30:30,  6,  54, WPA2, CCMP, MGT, -52,       25,        0,   0.  0.  0.  0,  13, Corp-WPA2-Lab, 
-
-Station MAC, First time seen, Last time seen, Power, # packets, BSSID, Probed ESSIDs
-24:F5:A2:EA:86:C3, 2026-12-04 13:30:01, 2026-12-04 13:30:30, -58,       42, 0C:9D:92:54:FE:34, Corp-WPA2-Lab

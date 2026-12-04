@@ -1,16 +1,45 @@
 {
   "input_file": "shared/test_sample.csv",
-  "model": "ensemble",
+  "model": "lightgbm",
   "threshold": 0.55,
   "gap_seconds": 2.0,
   "total_frames": 700,
-  "attack_frames": 534,
-  "incident_count": 52,
+  "attack_frames": 572,
+  "incident_count": 63,
   "ground_truth_metrics": {
     "accuracy": 0.8343,
-    "macro_f1": 0.8375,
-    "weighted_f1": 0.8375
+    "macro_f1": 0.8362,
+    "weighted_f1": 0.8362
   },
+  "three_model_comparison": [
+    {
+      "model": "lightgbm",
+      "attack_frames": 572,
+      "incidents": 63,
+      "mean_confidence": 0.9537,
+      "latency_ms_per_packet": 0.269,
+      "accuracy": 0.8343,
+      "macro_f1": 0.8362
+    },
+    {
+      "model": "random_forest",
+      "attack_frames": 149,
+      "incidents": 30,
+      "mean_confidence": 0.5348,
+      "latency_ms_per_packet": 0.4435,
+      "accuracy": 0.7414,
+      "macro_f1": 0.7401
+    },
+    {
+      "model": "mlp",
+      "attack_frames": 495,
+      "incidents": 43,
+      "mean_confidence": 0.9624,
+      "latency_ms_per_packet": 0.1587,
+      "accuracy": 0.78,
+      "macro_f1": 0.7932
+    }
+  ],
   "incidents": [
     {
       "time_start": "2020-12-10T20:01:49.000+00:00",
@@ -19,8 +48,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 6,
-      "confidence": 0.8055,
-      "confidence_max": 0.8324,
+      "confidence": 0.94,
+      "confidence_max": 0.9801,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
@@ -48,18 +77,53 @@
       "incident_id": "INC-0001"
     },
     {
+      "time_start": "2020-12-10T20:01:52.000+00:00",
+      "time_end": "2020-12-10T20:01:52.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "(Re)Assoc",
+      "severity": "MEDIUM",
+      "frames": 1,
+      "confidence": 0.9476,
+      "confidence_max": 0.9476,
+      "source": {
+        "column": "wlan.sa",
+        "value": "0c:9d:92:54:fe:30",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:30",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "50:3e:aa:e4:01:93",
+        "mac": "50:3e:aa:e4:01:93",
+        "vendor": "TP-Link Technologies",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:30",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 2,
+      "signal_strength_dbm_median": -47.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Gần (3 - 10m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0002"
+    },
+    {
       "time_start": "2020-12-10T20:02:11.000+00:00",
       "time_end": "2020-12-10T20:02:13.000+00:00",
       "duration_seconds": 2.0,
       "attack": "Krack",
       "severity": "CRITICAL",
-      "frames": 8,
-      "confidence": 0.7771,
-      "confidence_max": 0.8467,
+      "frames": 7,
+      "confidence": 0.9776,
+      "confidence_max": 0.9987,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
-        "share": 0.625,
+        "share": 0.714,
         "mac": "0c:9d:92:54:fe:30",
         "vendor": "ASUSTek Computer Inc.",
         "port": null
@@ -75,12 +139,12 @@
       "bssid_vendor": "ASUSTek Computer Inc.",
       "ssid": null,
       "channel": 2,
-      "signal_strength_dbm_median": -52.0,
-      "signal_strength_dbm_std": 11.11,
+      "signal_strength_dbm_median": -50.0,
+      "signal_strength_dbm_std": 11.37,
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0002"
+      "incident_id": "INC-0003"
     },
     {
       "time_start": "2020-12-10T20:02:16.000+00:00",
@@ -89,8 +153,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 1,
-      "confidence": 0.6022,
-      "confidence_max": 0.6022,
+      "confidence": 0.7792,
+      "confidence_max": 0.7792,
       "source": {
         "column": "wlan.sa",
         "value": "b4:ce:40:c8:33:81",
@@ -115,7 +179,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0003"
+      "incident_id": "INC-0004"
     },
     {
       "time_start": "2020-12-10T20:02:21.000+00:00",
@@ -124,8 +188,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 2,
-      "confidence": 0.7824,
-      "confidence_max": 0.7872,
+      "confidence": 0.9053,
+      "confidence_max": 0.9147,
       "source": {
         "column": "wlan.sa",
         "value": "88:66:a5:55:a2:d4",
@@ -150,7 +214,7 @@
       "estimated_proximity": "Trung bình (10 - 25m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0004"
+      "incident_id": "INC-0005"
     },
     {
       "time_start": "2020-12-10T20:02:26.000+00:00",
@@ -159,8 +223,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 10,
-      "confidence": 0.8035,
-      "confidence_max": 0.8597,
+      "confidence": 0.9935,
+      "confidence_max": 0.9988,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
@@ -185,21 +249,21 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0005"
+      "incident_id": "INC-0006"
     },
     {
-      "time_start": "2020-12-10T20:02:40.000+00:00",
+      "time_start": "2020-12-10T20:02:38.000+00:00",
       "time_end": "2020-12-10T20:02:40.000+00:00",
-      "duration_seconds": 0.0,
+      "duration_seconds": 2.0,
       "attack": "Krack",
       "severity": "CRITICAL",
-      "frames": 1,
-      "confidence": 0.6603,
-      "confidence_max": 0.6603,
+      "frames": 2,
+      "confidence": 0.7259,
+      "confidence_max": 0.7356,
       "source": {
         "column": "wlan.sa",
         "value": "50:3e:aa:e3:1f:be",
-        "share": 1.0,
+        "share": 0.5,
         "mac": "50:3e:aa:e3:1f:be",
         "vendor": "TP-Link Technologies",
         "port": null
@@ -220,7 +284,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0006"
+      "incident_id": "INC-0007"
     },
     {
       "time_start": "2020-12-10T20:02:45.000+00:00",
@@ -229,8 +293,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 2,
-      "confidence": 0.8429,
-      "confidence_max": 0.8453,
+      "confidence": 0.9955,
+      "confidence_max": 0.9956,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
@@ -255,7 +319,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0007"
+      "incident_id": "INC-0008"
     },
     {
       "time_start": "2020-12-10T20:02:49.000+00:00",
@@ -264,8 +328,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 4,
-      "confidence": 0.7165,
-      "confidence_max": 0.8538,
+      "confidence": 0.9154,
+      "confidence_max": 0.9978,
       "source": {
         "column": "wlan.sa",
         "value": "50:3e:aa:e3:1f:be",
@@ -290,7 +354,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0008"
+      "incident_id": "INC-0009"
     },
     {
       "time_start": "2020-12-10T20:02:54.000+00:00",
@@ -299,8 +363,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 1,
-      "confidence": 0.8404,
-      "confidence_max": 0.8404,
+      "confidence": 0.9942,
+      "confidence_max": 0.9942,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
@@ -325,7 +389,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0009"
+      "incident_id": "INC-0010"
     },
     {
       "time_start": "2020-12-10T20:03:01.000+00:00",
@@ -334,8 +398,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 1,
-      "confidence": 0.8535,
-      "confidence_max": 0.8535,
+      "confidence": 0.9973,
+      "confidence_max": 0.9973,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
@@ -360,7 +424,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0010"
+      "incident_id": "INC-0011"
     },
     {
       "time_start": "2020-12-10T20:03:05.000+00:00",
@@ -369,8 +433,8 @@
       "attack": "Krack",
       "severity": "CRITICAL",
       "frames": 1,
-      "confidence": 0.8327,
-      "confidence_max": 0.8327,
+      "confidence": 0.9929,
+      "confidence_max": 0.9929,
       "source": {
         "column": "wlan.sa",
         "value": "0c:9d:92:54:fe:30",
@@ -395,7 +459,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0011"
+      "incident_id": "INC-0012"
     },
     {
       "time_start": "2020-12-13T19:02:14.000+00:00",
@@ -404,8 +468,8 @@
       "attack": "SSDP",
       "severity": "HIGH",
       "frames": 17,
-      "confidence": 0.8566,
-      "confidence_max": 0.8714,
+      "confidence": 0.9995,
+      "confidence_max": 0.9998,
       "source": {
         "column": "ip.src",
         "value": "20.50.64.3",
@@ -430,7 +494,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0012"
+      "incident_id": "INC-0013"
     },
     {
       "time_start": "2020-12-13T19:02:30.000+00:00",
@@ -439,8 +503,8 @@
       "attack": "SSDP",
       "severity": "HIGH",
       "frames": 33,
-      "confidence": 0.854,
-      "confidence_max": 0.8642,
+      "confidence": 0.9994,
+      "confidence_max": 0.9998,
       "source": {
         "column": "ip.src",
         "value": "20.50.64.3",
@@ -465,7 +529,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0013"
+      "incident_id": "INC-0014"
     },
     {
       "time_start": "2020-12-13T19:23:46.000+00:00",
@@ -474,8 +538,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 5,
-      "confidence": 0.8139,
-      "confidence_max": 0.8324,
+      "confidence": 0.9956,
+      "confidence_max": 0.9991,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -500,7 +564,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0014"
+      "incident_id": "INC-0015"
     },
     {
       "time_start": "2020-12-13T19:23:54.000+00:00",
@@ -509,8 +573,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 11,
-      "confidence": 0.8188,
-      "confidence_max": 0.8666,
+      "confidence": 0.9946,
+      "confidence_max": 0.9987,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -535,7 +599,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0015"
+      "incident_id": "INC-0016"
     },
     {
       "time_start": "2020-12-13T19:24:05.000+00:00",
@@ -544,8 +608,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 1,
-      "confidence": 0.8248,
-      "confidence_max": 0.8248,
+      "confidence": 0.9972,
+      "confidence_max": 0.9972,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.254",
@@ -570,7 +634,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0016"
+      "incident_id": "INC-0017"
     },
     {
       "time_start": "2020-12-13T19:24:09.000+00:00",
@@ -579,8 +643,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 1,
-      "confidence": 0.8199,
-      "confidence_max": 0.8199,
+      "confidence": 0.9966,
+      "confidence_max": 0.9966,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -605,7 +669,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0017"
+      "incident_id": "INC-0018"
     },
     {
       "time_start": "2020-12-13T19:24:12.000+00:00",
@@ -614,8 +678,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 12,
-      "confidence": 0.8232,
-      "confidence_max": 0.8732,
+      "confidence": 0.9949,
+      "confidence_max": 0.9987,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -640,7 +704,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0018"
+      "incident_id": "INC-0019"
     },
     {
       "time_start": "2020-12-13T19:24:22.000+00:00",
@@ -649,8 +713,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 5,
-      "confidence": 0.8322,
-      "confidence_max": 0.843,
+      "confidence": 0.9947,
+      "confidence_max": 0.9974,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -675,7 +739,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0019"
+      "incident_id": "INC-0020"
     },
     {
       "time_start": "2020-12-13T19:24:29.000+00:00",
@@ -683,13 +747,13 @@
       "duration_seconds": 1.0,
       "attack": "Botnet",
       "severity": "HIGH",
-      "frames": 7,
-      "confidence": 0.8003,
-      "confidence_max": 0.8138,
+      "frames": 9,
+      "confidence": 0.9003,
+      "confidence_max": 0.9983,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.73",
-        "share": 0.714,
+        "share": 0.778,
         "mac": "50:3e:aa:e4:01:93",
         "vendor": "TP-Link Technologies",
         "port": 54117
@@ -706,11 +770,11 @@
       "ssid": null,
       "channel": 36,
       "signal_strength_dbm_median": -29.0,
-      "signal_strength_dbm_std": 0.35,
+      "signal_strength_dbm_std": 11.17,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0020"
+      "incident_id": "INC-0021"
     },
     {
       "time_start": "2020-12-13T19:24:37.000+00:00",
@@ -719,8 +783,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 1,
-      "confidence": 0.8012,
-      "confidence_max": 0.8012,
+      "confidence": 0.9748,
+      "confidence_max": 0.9748,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -745,7 +809,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0021"
+      "incident_id": "INC-0022"
     },
     {
       "time_start": "2020-12-13T19:24:40.000+00:00",
@@ -754,8 +818,8 @@
       "attack": "Botnet",
       "severity": "HIGH",
       "frames": 2,
-      "confidence": 0.7881,
-      "confidence_max": 0.8464,
+      "confidence": 0.9978,
+      "confidence_max": 0.999,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -780,7 +844,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0022"
+      "incident_id": "INC-0023"
     },
     {
       "time_start": "2020-12-15T13:30:16.000+00:00",
@@ -789,8 +853,8 @@
       "attack": "Malware",
       "severity": "CRITICAL",
       "frames": 15,
-      "confidence": 0.8225,
-      "confidence_max": 0.8324,
+      "confidence": 0.9896,
+      "confidence_max": 0.9982,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.130",
@@ -815,7 +879,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0023"
+      "incident_id": "INC-0024"
     },
     {
       "time_start": "2020-12-15T19:37:03.000+00:00",
@@ -824,8 +888,8 @@
       "attack": "Website_spoofing",
       "severity": "HIGH",
       "frames": 29,
-      "confidence": 0.8468,
-      "confidence_max": 0.8837,
+      "confidence": 0.9935,
+      "confidence_max": 0.9999,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -850,7 +914,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0024"
+      "incident_id": "INC-0025"
     },
     {
       "time_start": "2020-12-15T19:37:20.000+00:00",
@@ -859,8 +923,8 @@
       "attack": "Website_spoofing",
       "severity": "HIGH",
       "frames": 8,
-      "confidence": 0.8593,
-      "confidence_max": 0.8813,
+      "confidence": 0.9998,
+      "confidence_max": 0.9999,
       "source": {
         "column": "arp.src.proto_ipv4",
         "value": "192.168.2.211",
@@ -885,7 +949,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0025"
+      "incident_id": "INC-0026"
     },
     {
       "time_start": "2020-12-15T19:37:25.000+00:00",
@@ -894,8 +958,8 @@
       "attack": "Website_spoofing",
       "severity": "HIGH",
       "frames": 13,
-      "confidence": 0.8629,
-      "confidence_max": 0.8923,
+      "confidence": 0.9997,
+      "confidence_max": 0.9999,
       "source": {
         "column": "arp.src.proto_ipv4",
         "value": "192.168.2.26",
@@ -920,7 +984,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0026"
+      "incident_id": "INC-0027"
     },
     {
       "time_start": "2020-12-15T20:48:09.000+00:00",
@@ -929,8 +993,8 @@
       "attack": "SSH",
       "severity": "HIGH",
       "frames": 9,
-      "confidence": 0.8228,
-      "confidence_max": 0.8446,
+      "confidence": 0.9902,
+      "confidence_max": 0.9946,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.120",
@@ -955,7 +1019,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0027"
+      "incident_id": "INC-0028"
     },
     {
       "time_start": "2020-12-15T20:48:16.000+00:00",
@@ -964,8 +1028,8 @@
       "attack": "SSH",
       "severity": "HIGH",
       "frames": 1,
-      "confidence": 0.8509,
-      "confidence_max": 0.8509,
+      "confidence": 0.993,
+      "confidence_max": 0.993,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.120",
@@ -990,7 +1054,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0028"
+      "incident_id": "INC-0029"
     },
     {
       "time_start": "2020-12-15T20:48:20.000+00:00",
@@ -999,8 +1063,8 @@
       "attack": "SSH",
       "severity": "HIGH",
       "frames": 12,
-      "confidence": 0.8213,
-      "confidence_max": 0.8599,
+      "confidence": 0.9728,
+      "confidence_max": 0.9973,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.120",
@@ -1025,7 +1089,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0029"
+      "incident_id": "INC-0030"
     },
     {
       "time_start": "2020-12-15T20:48:33.000+00:00",
@@ -1033,13 +1097,13 @@
       "duration_seconds": 10.0,
       "attack": "SSH",
       "severity": "HIGH",
-      "frames": 28,
-      "confidence": 0.7555,
-      "confidence_max": 0.8625,
+      "frames": 27,
+      "confidence": 0.9755,
+      "confidence_max": 0.9979,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
-        "share": 0.536,
+        "share": 0.556,
         "mac": "04:ed:33:e0:24:82",
         "vendor": "Intel Corporate",
         "port": 22
@@ -1055,12 +1119,12 @@
       "bssid_vendor": "ASUSTek Computer Inc.",
       "ssid": null,
       "channel": 36,
-      "signal_strength_dbm_median": -56.5,
-      "signal_strength_dbm_std": 13.05,
+      "signal_strength_dbm_median": -57.0,
+      "signal_strength_dbm_std": 12.97,
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0030"
+      "incident_id": "INC-0031"
     },
     {
       "time_start": "2020-12-15T21:04:45.000+00:00",
@@ -1069,8 +1133,8 @@
       "attack": "Evil_Twin",
       "severity": "CRITICAL",
       "frames": 7,
-      "confidence": 0.9499,
-      "confidence_max": 0.9742,
+      "confidence": 0.9915,
+      "confidence_max": 0.9997,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:35",
@@ -1095,7 +1159,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": true,
       "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:35 trên kênh 36.",
-      "incident_id": "INC-0031"
+      "incident_id": "INC-0032"
     },
     {
       "time_start": "2020-12-15T21:05:06.000+00:00",
@@ -1104,8 +1168,8 @@
       "attack": "Evil_Twin",
       "severity": "CRITICAL",
       "frames": 38,
-      "confidence": 0.8866,
-      "confidence_max": 0.9397,
+      "confidence": 0.9779,
+      "confidence_max": 0.9996,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:35",
@@ -1130,7 +1194,7 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": true,
       "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:35 trên kênh 36.",
-      "incident_id": "INC-0032"
+      "incident_id": "INC-0033"
     },
     {
       "time_start": "2020-12-18T15:52:36.000+00:00",
@@ -1139,8 +1203,8 @@
       "attack": "Deauth",
       "severity": "MEDIUM",
       "frames": 50,
-      "confidence": 0.7957,
-      "confidence_max": 0.8114,
+      "confidence": 0.9948,
+      "confidence_max": 0.9997,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1164,8 +1228,8 @@
       "signal_strength_dbm_std": 2.84,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-42.0 dBm).",
-      "incident_id": "INC-0033"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-42.0 dBm).",
+      "incident_id": "INC-0034"
     },
     {
       "time_start": "2020-12-18T16:50:39.000+00:00",
@@ -1174,8 +1238,8 @@
       "attack": "Disas",
       "severity": "MEDIUM",
       "frames": 9,
-      "confidence": 0.8263,
-      "confidence_max": 0.8571,
+      "confidence": 0.9449,
+      "confidence_max": 0.9961,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1199,18 +1263,18 @@
       "signal_strength_dbm_std": 4.38,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-37.0 dBm).",
-      "incident_id": "INC-0034"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-37.0 dBm).",
+      "incident_id": "INC-0035"
     },
     {
-      "time_start": "2020-12-18T16:50:42.000+00:00",
+      "time_start": "2020-12-18T16:50:40.000+00:00",
       "time_end": "2020-12-18T16:50:42.000+00:00",
-      "duration_seconds": 0.0,
+      "duration_seconds": 2.0,
       "attack": "Kr00k",
       "severity": "CRITICAL",
-      "frames": 1,
-      "confidence": 0.5519,
-      "confidence_max": 0.5519,
+      "frames": 8,
+      "confidence": 0.8963,
+      "confidence_max": 0.977,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1234,8 +1298,43 @@
       "signal_strength_dbm_std": 0.0,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-36.0 dBm).",
-      "incident_id": "INC-0035"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-36.0 dBm).",
+      "incident_id": "INC-0036"
+    },
+    {
+      "time_start": "2020-12-18T16:50:50.000+00:00",
+      "time_end": "2020-12-18T16:50:50.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "Kr00k",
+      "severity": "CRITICAL",
+      "frames": 1,
+      "confidence": 0.7219,
+      "confidence_max": 0.7219,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "0c:9d:92:54:fe:30",
+        "mac": "0c:9d:92:54:fe:30",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -39.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-39.0 dBm).",
+      "incident_id": "INC-0037"
     },
     {
       "time_start": "2020-12-18T16:50:52.000+00:00",
@@ -1244,8 +1343,8 @@
       "attack": "Disas",
       "severity": "MEDIUM",
       "frames": 26,
-      "confidence": 0.8089,
-      "confidence_max": 0.8682,
+      "confidence": 0.9312,
+      "confidence_max": 0.999,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1269,18 +1368,18 @@
       "signal_strength_dbm_std": 9.72,
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Gần (3 - 10m)', RSSI=-54.0 dBm).",
-      "incident_id": "INC-0036"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Gần (3 - 10m), RSSI=-54.0 dBm).",
+      "incident_id": "INC-0038"
     },
     {
-      "time_start": "2020-12-18T16:50:55.000+00:00",
-      "time_end": "2020-12-18T16:50:55.000+00:00",
+      "time_start": "2020-12-18T16:50:54.000+00:00",
+      "time_end": "2020-12-18T16:50:54.000+00:00",
       "duration_seconds": 0.0,
-      "attack": "Kr00k",
-      "severity": "CRITICAL",
+      "attack": "Deauth",
+      "severity": "MEDIUM",
       "frames": 1,
-      "confidence": 0.5545,
-      "confidence_max": 0.5545,
+      "confidence": 0.6962,
+      "confidence_max": 0.6962,
       "source": {
         "column": "wlan.ta",
         "value": "a4:b1:c1:91:4c:72",
@@ -1304,8 +1403,78 @@
       "signal_strength_dbm_std": 0.0,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (a4:b1:c1:91:4c:72) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-39.0 dBm).",
-      "incident_id": "INC-0037"
+      "attribution_note": "Mạo danh MAC của AP (a4:b1:c1:91:4c:72) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-39.0 dBm).",
+      "incident_id": "INC-0039"
+    },
+    {
+      "time_start": "2020-12-18T16:50:55.000+00:00",
+      "time_end": "2020-12-18T16:50:55.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "Kr00k",
+      "severity": "CRITICAL",
+      "frames": 1,
+      "confidence": 0.9928,
+      "confidence_max": 0.9928,
+      "source": {
+        "column": "wlan.ta",
+        "value": "a4:b1:c1:91:4c:72",
+        "share": 1.0,
+        "mac": "a4:b1:c1:91:4c:72",
+        "vendor": "Intel Corporate",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "a4:b1:c1:91:4c:72",
+        "mac": "a4:b1:c1:91:4c:72",
+        "vendor": "Intel Corporate",
+        "port": null
+      },
+      "bssid": "a4:b1:c1:91:4c:72",
+      "bssid_vendor": "Intel Corporate",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -39.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Mạo danh MAC của AP (a4:b1:c1:91:4c:72) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-39.0 dBm).",
+      "incident_id": "INC-0040"
+    },
+    {
+      "time_start": "2020-12-18T16:50:57.000+00:00",
+      "time_end": "2020-12-18T16:51:00.000+00:00",
+      "duration_seconds": 3.0,
+      "attack": "Deauth",
+      "severity": "MEDIUM",
+      "frames": 4,
+      "confidence": 0.7433,
+      "confidence_max": 0.8521,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "24:f5:a2:ea:86:c3",
+        "mac": "24:f5:a2:ea:86:c3",
+        "vendor": "Belkin International Inc.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -38.0,
+      "signal_strength_dbm_std": 0.87,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-38.0 dBm).",
+      "incident_id": "INC-0041"
     },
     {
       "time_start": "2020-12-18T17:18:41.000+00:00",
@@ -1314,8 +1483,8 @@
       "attack": "(Re)Assoc",
       "severity": "MEDIUM",
       "frames": 3,
-      "confidence": 0.8655,
-      "confidence_max": 0.87,
+      "confidence": 0.9985,
+      "confidence_max": 0.9995,
       "source": {
         "column": "wlan.sa",
         "value": "50:3e:aa:e3:1f:be",
@@ -1340,7 +1509,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0038"
+      "incident_id": "INC-0042"
     },
     {
       "time_start": "2020-12-18T17:18:42.000+00:00",
@@ -1348,149 +1517,9 @@
       "duration_seconds": 0.0,
       "attack": "RogueAP",
       "severity": "CRITICAL",
-      "frames": 1,
-      "confidence": 0.6472,
-      "confidence_max": 0.6472,
-      "source": {
-        "column": "wlan.ta",
-        "value": "0c:9d:92:54:fe:34",
-        "share": 1.0,
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
-        "port": null
-      },
-      "target": {
-        "column": "wlan.da",
-        "value": "ff:ff:ff:ff:ff:ff",
-        "mac": "ff:ff:ff:ff:ff:ff",
-        "vendor": "Broadcast",
-        "port": null
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": null,
-      "channel": 36,
-      "signal_strength_dbm_median": -39.0,
-      "signal_strength_dbm_std": 0.0,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": true,
-      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
-      "incident_id": "INC-0039"
-    },
-    {
-      "time_start": "2020-12-18T17:18:46.000+00:00",
-      "time_end": "2020-12-18T17:18:53.000+00:00",
-      "duration_seconds": 7.0,
-      "attack": "(Re)Assoc",
-      "severity": "MEDIUM",
-      "frames": 10,
-      "confidence": 0.8645,
-      "confidence_max": 0.8702,
-      "source": {
-        "column": "wlan.sa",
-        "value": "50:3e:aa:e4:01:93",
-        "share": 0.6,
-        "mac": "50:3e:aa:e4:01:93",
-        "vendor": "TP-Link Technologies",
-        "port": null
-      },
-      "target": {
-        "column": "wlan.da",
-        "value": "0c:9d:92:54:fe:34",
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
-        "port": null
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": null,
-      "channel": 36,
-      "signal_strength_dbm_median": -41.0,
-      "signal_strength_dbm_std": 2.7,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": false,
-      "attribution_note": null,
-      "incident_id": "INC-0040"
-    },
-    {
-      "time_start": "2020-12-18T17:18:57.000+00:00",
-      "time_end": "2020-12-18T17:19:13.000+00:00",
-      "duration_seconds": 16.0,
-      "attack": "(Re)Assoc",
-      "severity": "MEDIUM",
-      "frames": 18,
-      "confidence": 0.8638,
-      "confidence_max": 0.8701,
-      "source": {
-        "column": "wlan.sa",
-        "value": "00:c0:ca:a8:29:56",
-        "share": 0.444,
-        "mac": "00:c0:ca:a8:29:56",
-        "vendor": "Alfa Network Inc.",
-        "port": null
-      },
-      "target": {
-        "column": "wlan.da",
-        "value": "0c:9d:92:54:fe:34",
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
-        "port": null
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": null,
-      "channel": 36,
-      "signal_strength_dbm_median": -39.0,
-      "signal_strength_dbm_std": 0.58,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": false,
-      "attribution_note": null,
-      "incident_id": "INC-0041"
-    },
-    {
-      "time_start": "2020-12-18T17:19:05.000+00:00",
-      "time_end": "2020-12-18T17:19:05.000+00:00",
-      "duration_seconds": 0.0,
-      "attack": "RogueAP",
-      "severity": "CRITICAL",
-      "frames": 1,
-      "confidence": 0.6053,
-      "confidence_max": 0.6053,
-      "source": {
-        "column": "wlan.ta",
-        "value": "0c:9d:92:54:fe:34",
-        "share": 1.0,
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
-        "port": null
-      },
-      "target": {
-        "column": "wlan.da",
-        "value": "ff:ff:ff:ff:ff:ff",
-        "mac": "ff:ff:ff:ff:ff:ff",
-        "vendor": "Broadcast",
-        "port": null
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": null,
-      "channel": 36,
-      "signal_strength_dbm_median": -39.0,
-      "signal_strength_dbm_std": 0.0,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": true,
-      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
-      "incident_id": "INC-0042"
-    },
-    {
-      "time_start": "2020-12-18T17:19:10.000+00:00",
-      "time_end": "2020-12-18T17:19:10.000+00:00",
-      "duration_seconds": 0.0,
-      "attack": "RogueAP",
-      "severity": "CRITICAL",
-      "frames": 1,
-      "confidence": 0.5932,
-      "confidence_max": 0.5932,
+      "frames": 2,
+      "confidence": 0.8128,
+      "confidence_max": 0.9081,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1518,14 +1547,329 @@
       "incident_id": "INC-0043"
     },
     {
+      "time_start": "2020-12-18T17:18:45.000+00:00",
+      "time_end": "2020-12-18T17:18:45.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "Krack",
+      "severity": "CRITICAL",
+      "frames": 1,
+      "confidence": 0.8899,
+      "confidence_max": 0.8899,
+      "source": {
+        "column": "wlan.sa",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -46.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Gần (3 - 10m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0044"
+    },
+    {
+      "time_start": "2020-12-18T17:18:46.000+00:00",
+      "time_end": "2020-12-18T17:18:53.000+00:00",
+      "duration_seconds": 7.0,
+      "attack": "(Re)Assoc",
+      "severity": "MEDIUM",
+      "frames": 10,
+      "confidence": 0.9993,
+      "confidence_max": 0.9997,
+      "source": {
+        "column": "wlan.sa",
+        "value": "50:3e:aa:e4:01:93",
+        "share": 0.6,
+        "mac": "50:3e:aa:e4:01:93",
+        "vendor": "TP-Link Technologies",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "0c:9d:92:54:fe:34",
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -41.0,
+      "signal_strength_dbm_std": 2.7,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0045"
+    },
+    {
+      "time_start": "2020-12-18T17:18:46.000+00:00",
+      "time_end": "2020-12-18T17:18:46.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "RogueAP",
+      "severity": "CRITICAL",
+      "frames": 2,
+      "confidence": 0.7919,
+      "confidence_max": 0.7928,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -41.0,
+      "signal_strength_dbm_std": 1.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
+      "incident_id": "INC-0046"
+    },
+    {
+      "time_start": "2020-12-18T17:18:49.000+00:00",
+      "time_end": "2020-12-18T17:18:49.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "RogueAP",
+      "severity": "CRITICAL",
+      "frames": 1,
+      "confidence": 0.7619,
+      "confidence_max": 0.7619,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -40.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
+      "incident_id": "INC-0047"
+    },
+    {
+      "time_start": "2020-12-18T17:18:51.000+00:00",
+      "time_end": "2020-12-18T17:18:51.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "Krack",
+      "severity": "CRITICAL",
+      "frames": 1,
+      "confidence": 0.6631,
+      "confidence_max": 0.6631,
+      "source": {
+        "column": "wlan.sa",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -43.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0048"
+    },
+    {
+      "time_start": "2020-12-18T17:18:52.000+00:00",
+      "time_end": "2020-12-18T17:18:56.000+00:00",
+      "duration_seconds": 4.0,
+      "attack": "RogueAP",
+      "severity": "CRITICAL",
+      "frames": 4,
+      "confidence": 0.7493,
+      "confidence_max": 0.8149,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -39.5,
+      "signal_strength_dbm_std": 0.83,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
+      "incident_id": "INC-0049"
+    },
+    {
+      "time_start": "2020-12-18T17:18:57.000+00:00",
+      "time_end": "2020-12-18T17:19:13.000+00:00",
+      "duration_seconds": 16.0,
+      "attack": "(Re)Assoc",
+      "severity": "MEDIUM",
+      "frames": 18,
+      "confidence": 0.9988,
+      "confidence_max": 0.9997,
+      "source": {
+        "column": "wlan.sa",
+        "value": "00:c0:ca:a8:29:56",
+        "share": 0.444,
+        "mac": "00:c0:ca:a8:29:56",
+        "vendor": "Alfa Network Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "0c:9d:92:54:fe:34",
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -39.0,
+      "signal_strength_dbm_std": 0.58,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0050"
+    },
+    {
+      "time_start": "2020-12-18T17:18:59.000+00:00",
+      "time_end": "2020-12-18T17:18:59.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "RogueAP",
+      "severity": "CRITICAL",
+      "frames": 2,
+      "confidence": 0.8008,
+      "confidence_max": 0.8123,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -40.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
+      "incident_id": "INC-0051"
+    },
+    {
+      "time_start": "2020-12-18T17:19:03.000+00:00",
+      "time_end": "2020-12-18T17:19:10.000+00:00",
+      "duration_seconds": 7.0,
+      "attack": "RogueAP",
+      "severity": "CRITICAL",
+      "frames": 6,
+      "confidence": 0.8068,
+      "confidence_max": 0.9015,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "ff:ff:ff:ff:ff:ff",
+        "mac": "ff:ff:ff:ff:ff:ff",
+        "vendor": "Broadcast",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -39.0,
+      "signal_strength_dbm_std": 0.47,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 trên kênh 36.",
+      "incident_id": "INC-0052"
+    },
+    {
       "time_start": "2020-12-18T18:43:03.000+00:00",
       "time_end": "2020-12-18T18:43:25.000+00:00",
       "duration_seconds": 22.0,
       "attack": "RogueAP",
       "severity": "CRITICAL",
       "frames": 50,
-      "confidence": 0.9,
-      "confidence_max": 0.9134,
+      "confidence": 0.9874,
+      "confidence_max": 1.0,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1550,7 +1894,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
       "attribution_note": "Điểm truy cập giả mạo / trái phép phát BSSID=0c:9d:92:54:fe:34 nhái SSID='ASUS_5G' trên kênh 36.",
-      "incident_id": "INC-0044"
+      "incident_id": "INC-0053"
     },
     {
       "time_start": "2020-12-22T15:46:30.000+00:00",
@@ -1558,13 +1902,13 @@
       "duration_seconds": 6.0,
       "attack": "SQL_Injection",
       "severity": "HIGH",
-      "frames": 16,
-      "confidence": 0.7036,
-      "confidence_max": 0.7397,
+      "frames": 17,
+      "confidence": 0.8952,
+      "confidence_max": 0.9829,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
-        "share": 0.938,
+        "share": 0.882,
         "mac": "04:ed:33:e0:24:82",
         "vendor": "Intel Corporate",
         "port": 34716
@@ -1581,11 +1925,11 @@
       "ssid": null,
       "channel": 36,
       "signal_strength_dbm_median": -39.0,
-      "signal_strength_dbm_std": 1.87,
+      "signal_strength_dbm_std": 2.0,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0045"
+      "incident_id": "INC-0054"
     },
     {
       "time_start": "2020-12-22T15:46:41.000+00:00",
@@ -1594,8 +1938,8 @@
       "attack": "SQL_Injection",
       "severity": "HIGH",
       "frames": 5,
-      "confidence": 0.7079,
-      "confidence_max": 0.7443,
+      "confidence": 0.9263,
+      "confidence_max": 0.9701,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -1620,7 +1964,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0046"
+      "incident_id": "INC-0055"
     },
     {
       "time_start": "2020-12-22T15:46:50.000+00:00",
@@ -1629,8 +1973,8 @@
       "attack": "SQL_Injection",
       "severity": "HIGH",
       "frames": 2,
-      "confidence": 0.7136,
-      "confidence_max": 0.7341,
+      "confidence": 0.9434,
+      "confidence_max": 0.9849,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -1655,7 +1999,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0047"
+      "incident_id": "INC-0056"
     },
     {
       "time_start": "2020-12-22T15:46:58.000+00:00",
@@ -1664,8 +2008,8 @@
       "attack": "SQL_Injection",
       "severity": "HIGH",
       "frames": 4,
-      "confidence": 0.696,
-      "confidence_max": 0.7318,
+      "confidence": 0.9483,
+      "confidence_max": 0.9826,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -1690,21 +2034,56 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0048"
+      "incident_id": "INC-0057"
     },
     {
-      "time_start": "2020-12-26T19:06:04.000+00:00",
+      "time_start": "2020-12-26T19:06:01.000+00:00",
+      "time_end": "2020-12-26T19:06:03.000+00:00",
+      "duration_seconds": 2.0,
+      "attack": "Disas",
+      "severity": "MEDIUM",
+      "frames": 3,
+      "confidence": 0.7436,
+      "confidence_max": 0.8429,
+      "source": {
+        "column": "wlan.ta",
+        "value": "24:f5:a2:ea:86:c3",
+        "share": 0.667,
+        "mac": "24:f5:a2:ea:86:c3",
+        "vendor": "Belkin International Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "0c:9d:92:54:fe:34",
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -45.0,
+      "signal_strength_dbm_std": 0.47,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Khung quản trị 802.11 không xác thực; địa chỉ MAC nguồn có thể bị giả mạo (MAC Spoofing).",
+      "incident_id": "INC-0058"
+    },
+    {
+      "time_start": "2020-12-26T19:06:03.000+00:00",
       "time_end": "2020-12-26T19:06:23.000+00:00",
-      "duration_seconds": 19.0,
+      "duration_seconds": 20.0,
       "attack": "Kr00k",
       "severity": "CRITICAL",
-      "frames": 36,
-      "confidence": 0.6293,
-      "confidence_max": 0.6676,
+      "frames": 37,
+      "confidence": 0.9211,
+      "confidence_max": 0.9953,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
-        "share": 0.917,
+        "share": 0.892,
         "mac": "0c:9d:92:54:fe:34",
         "vendor": "ASUSTek Computer Inc.",
         "port": null
@@ -1721,11 +2100,11 @@
       "ssid": null,
       "channel": 36,
       "signal_strength_dbm_median": -36.0,
-      "signal_strength_dbm_std": 2.02,
+      "signal_strength_dbm_std": 2.3,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-36.0 dBm).",
-      "incident_id": "INC-0049"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-36.0 dBm).",
+      "incident_id": "INC-0059"
     },
     {
       "time_start": "2020-12-26T19:06:20.000+00:00",
@@ -1734,8 +2113,8 @@
       "attack": "Disas",
       "severity": "MEDIUM",
       "frames": 1,
-      "confidence": 0.5542,
-      "confidence_max": 0.5542,
+      "confidence": 0.9118,
+      "confidence_max": 0.9118,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1759,8 +2138,8 @@
       "signal_strength_dbm_std": 0.0,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-34.0 dBm).",
-      "incident_id": "INC-0050"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-34.0 dBm).",
+      "incident_id": "INC-0060"
     },
     {
       "time_start": "2020-12-26T19:06:29.000+00:00",
@@ -1769,8 +2148,8 @@
       "attack": "Kr00k",
       "severity": "CRITICAL",
       "frames": 2,
-      "confidence": 0.6345,
-      "confidence_max": 0.6444,
+      "confidence": 0.9783,
+      "confidence_max": 0.994,
       "source": {
         "column": "wlan.ta",
         "value": "88:66:a5:55:a2:d4",
@@ -1795,7 +2174,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
       "attribution_note": "Khung quản trị 802.11 không xác thực; địa chỉ MAC nguồn có thể bị giả mạo (MAC Spoofing).",
-      "incident_id": "INC-0051"
+      "incident_id": "INC-0061"
     },
     {
       "time_start": "2020-12-26T19:06:32.000+00:00",
@@ -1803,9 +2182,9 @@
       "duration_seconds": 3.0,
       "attack": "Kr00k",
       "severity": "CRITICAL",
-      "frames": 5,
-      "confidence": 0.6127,
-      "confidence_max": 0.6408,
+      "frames": 6,
+      "confidence": 0.8902,
+      "confidence_max": 0.9869,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -1826,11 +2205,46 @@
       "ssid": null,
       "channel": 36,
       "signal_strength_dbm_median": -44.0,
-      "signal_strength_dbm_std": 3.37,
+      "signal_strength_dbm_std": 3.3,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
-      "attribution_note": "Mạo danh địa chỉ MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (kiểm tra thiết bị phát sóng lạ ở cự ly 'Rất gần (< 3m)', RSSI=-44.0 dBm).",
-      "incident_id": "INC-0052"
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-44.0 dBm).",
+      "incident_id": "INC-0062"
+    },
+    {
+      "time_start": "2020-12-26T19:06:34.000+00:00",
+      "time_end": "2020-12-26T19:06:34.000+00:00",
+      "duration_seconds": 0.0,
+      "attack": "Disas",
+      "severity": "MEDIUM",
+      "frames": 1,
+      "confidence": 0.7306,
+      "confidence_max": 0.7306,
+      "source": {
+        "column": "wlan.ta",
+        "value": "0c:9d:92:54:fe:34",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "a4:08:ea:2a:9a:01",
+        "mac": "a4:08:ea:2a:9a:01",
+        "vendor": "Murata Manufacturing Co.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": null,
+      "channel": 36,
+      "signal_strength_dbm_median": -45.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": true,
+      "attribution_note": "Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-45.0 dBm).",
+      "incident_id": "INC-0063"
     }
   ]
 }

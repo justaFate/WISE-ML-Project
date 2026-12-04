@@ -2,6 +2,9 @@ numpy
 pandas
 pyarrow
 scikit-learn
+lightgbm
 joblib
 matplotlib
 seaborn
+rich
+pytest

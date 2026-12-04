@@ -1,0 +1,14 @@
+attack,incidents,detected_frames,mean_confidence,primary_attributed_source,median_rssi_dbm,impersonation_flag
+(Re)Assoc,3,31,0.8646,wlan.sa=00:c0:ca:a8:29:56 (Alfa Network Inc.),-39.0,False
+Botnet,9,45,0.8136,ip.src=192.168.2.248:8080 [04:ed:33:e0:24:82] (Intel Corporate),-30.0,False
+Deauth,1,50,0.7957,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-42.0,True
+Disas,3,36,0.7298,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-37.0,True
+Evil_Twin,2,45,0.9183,wlan.ta=0c:9d:92:54:fe:35 (ASUSTek Computer Inc.) [Mạo danh AP],-50.0,True
+Kr00k,5,45,0.5966,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-39.0,True
+Krack,11,37,0.7743,wlan.sa=0c:9d:92:54:fe:30 (ASUSTek Computer Inc.),-52.0,False
+Malware,1,15,0.8225,"ip.src=192.168.2.130:445 [00:0c:29:cf:08:aa] (VMware, Inc.)",-34.0,False
+RogueAP,4,53,0.6864,wlan.ta=0c:9d:92:54:fe:34 (ASUSTek Computer Inc.) [Mạo danh AP],-39.0,True
+SQL_Injection,4,27,0.7053,ip.src=192.168.2.248:34652 [04:ed:33:e0:24:82] (Intel Corporate),-39.0,False
+SSDP,2,50,0.8553,ip.src=20.50.64.3:18905 [04:ed:33:e0:24:82] (Intel Corporate),-57.5,False
+SSH,4,50,0.8126,"ip.src=192.168.2.120:22 [00:0c:29:1d:70:f5] (VMware, Inc.)",-33.0,False
+Website_spoofing,3,50,0.8563,arp.src.proto_ipv4=192.168.2.211 [04:ed:33:e0:24:82] (Intel Corporate),-54.0,False

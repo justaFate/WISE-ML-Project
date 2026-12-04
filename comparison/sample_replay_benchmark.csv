@@ -1,0 +1,5 @@
+mode,samples,accuracy,macro_f1,weighted_f1,mean_confidence,latency_ms_per_packet
+lightgbm,700,0.8343,0.8362,0.8362,0.9537,0.4744
+random_forest,700,0.7414,0.7401,0.7401,0.5348,0.2247
+mlp,700,0.78,0.7932,0.7932,0.9624,0.218
+ensemble,700,0.8343,0.8375,0.8375,0.7967,0.6121

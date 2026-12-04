@@ -1,0 +1,9 @@
+{
+  "model": "lightgbm",
+  "pipeline": "v1_numeric_only",
+  "accuracy": 0.9483048923278291,
+  "macro_f1": 0.7345176966714442,
+  "weighted_f1": 0.9323690334873015,
+  "train_time_seconds": 361.6752943040001,
+  "predict_latency_milliseconds": 0.013915360000055443
+}

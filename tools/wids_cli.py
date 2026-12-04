@@ -30,6 +30,7 @@ from shared.config import (
 )
 from shared.predictor import DEFAULT_MODEL, SUPPORTED_MODELS, load_predictor
 from shared.tracer import (
+    LiveIncidentMerger,
     build_incidents_from_predictions,
     format_source_summary,
     format_target_summary,
@@ -341,12 +342,14 @@ def cmd_detect(args: argparse.Namespace) -> int:
     )
     pred_sec = time.perf_counter() - t_pred
 
+    effective_min_frames = args.min_frames if args.min_frames is not None else (2 if len(raw_rows) >= 100 else 1)
     incidents = build_incidents_from_predictions(
         raw_rows,
         pred_indices,
         confidences,
         minimum_confidence=args.threshold,
         gap_seconds=args.gap_seconds,
+        min_frames=effective_min_frames,
         context_notes=context_notes,
     )
 
@@ -433,14 +436,18 @@ def cmd_live(args: argparse.Namespace) -> int:
 
     log_path = Path(args.log_file)
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    all_live_incidents: list[dict] = []
+    merger = LiveIncidentMerger(
+        gap_seconds=args.gap_seconds,
+        cooldown_seconds=args.alert_cooldown,
+        min_frames=args.min_frames if args.min_frames is not None else 2,
+    )
 
     console.print(
         Panel.fit(
             f"[bold green]ĐANG GIÁM SÁT MẠNG KHÔNG DÂY THỜI GIAN THỰC (LIVE WIDS)[/bold green]\n"
             f"• Giao diện thu : [bold]{iface}[/bold] ({len(sniffer.valid_fields)} trường tshark"
             + (", bật giải mã WPA2" if args.wpa_key else "") + ")\n"
-            f"• Mô hình ML    : [bold]{args.model.upper()}[/bold] | Lô xử lý: {args.batch_size} gói | Ngưỡng: {args.threshold:.2f}\n"
+            f"• Mô hình ML    : [bold]{args.model.upper()}[/bold] | Lô xử lý: {args.batch_size} gói | Ngưỡng: {args.threshold:.2f} | Cooldown: {args.alert_cooldown}s\n"
             f"• Nhật ký       : {log_path} | Nhấn [bold]Ctrl + C[/bold] để dừng",
             border_style="green",
         )
@@ -448,42 +455,43 @@ def cmd_live(args: argparse.Namespace) -> int:
 
     batch: list[dict] = []
     total_pkts = 0
-    total_incident_cnt = 0
 
     def _process_batch(pkt_batch: list[dict]) -> None:
-        nonlocal total_pkts, total_incident_cnt
-        preds, confs, c_notes = predictor.predict_rows(pkt_batch, live_or_pcap=True, context_inspector=inspector)
+        nonlocal total_pkts
+        preds, confs, c_notes = predictor.predict_rows(
+            pkt_batch,
+            live_or_pcap=True,
+            context_inspector=inspector,
+            reset_stream=False,
+        )
         total_pkts += len(pkt_batch)
-        incidents = build_incidents_from_predictions(
+        events = merger.ingest_batch(
             pkt_batch,
             preds,
             confs,
             minimum_confidence=args.threshold,
-            gap_seconds=args.gap_seconds,
             context_notes=c_notes,
         )
         now_str = datetime.now().strftime("%H:%M:%S")
-        if incidents:
-            for inc in incidents:
-                total_incident_cnt += 1
-                inc["incident_id"] = f"LIVE-{total_incident_cnt:04d}"
-                all_live_incidents.append(inc)
+        if events:
+            for status_tag, inc in events:
                 src_txt = format_source_summary(inc)
                 tgt_txt = format_target_summary(inc)
                 ch_txt = f"Ch {inc['channel']}" if inc.get("channel") else "Ch ?"
                 rssi_txt = f"{inc['signal_strength_dbm_median']} dBm" if inc.get("signal_strength_dbm_median") is not None else "RSSI N/A"
                 ssid_txt = f"SSID='{inc['ssid']}'" if inc.get("ssid") else f"BSSID={inc.get('bssid') or 'N/A'}"
                 line = (
-                    f"[{now_str}] [{inc['incident_id']}] [{inc['severity']}] "
-                    f"Loại: {inc['attack']} ({inc['frames']} gói, conf={inc['confidence'] * 100:.1f}%) | "
+                    f"[{now_str}] [{inc['incident_id']}] [{status_tag} - {inc['severity']}] "
+                    f"Loại: {inc['attack']} (tích lũy {inc['frames']} gói, conf={inc['confidence'] * 100:.1f}%) | "
                     f"Nguồn: {src_txt} -> Đích: {tgt_txt} | {ssid_txt} | {ch_txt} | {rssi_txt}"
                 )
                 console.print(f"[bold red]{line}[/bold red]")
                 with log_path.open("a", encoding="utf-8") as lf:
                     lf.write(line + "\n")
         else:
+            active_cnt = len(merger.finalize_incidents())
             print(
-                f"[{now_str}] Bình thường (Normal) | Đã quét: {total_pkts:,} gói | Sự cố phát hiện: {total_incident_cnt}",
+                f"[{now_str}] Giám sát bình thường | Đã quét: {total_pkts:,} gói | Phiên sự cố ghi nhận: {active_cnt}",
                 end="\r",
                 flush=True,
             )
@@ -503,7 +511,11 @@ def cmd_live(args: argparse.Namespace) -> int:
         if hopper_stop is not None:
             hopper_stop.set()
 
-    console.print(f"\n[bold cyan][*] Tổng kết phiên giám sát:[/bold cyan] Đã quét [bold]{total_pkts:,}[/bold] gói | Phát hiện [bold]{total_incident_cnt}[/bold] sự cố.")
+    all_live_incidents = merger.finalize_incidents()
+    console.print(
+        f"\n[bold cyan][*] Tổng kết phiên giám sát:[/bold cyan] Đã quét [bold]{total_pkts:,}[/bold] gói | "
+        f"Ghi nhận [bold]{len(all_live_incidents)}[/bold] phiên sự cố."
+    )
     if all_live_incidents:
         _render_incidents_table(all_live_incidents, title="Tổng hợp Sự cố Phiên Giám sát Trực tiếp")
     if args.output:
@@ -636,7 +648,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_det.add_argument("--compare-models", action="store_true", help="Chạy đối sánh trực tiếp cả 3 mô hình (LightGBM, RF, MLP) trên tệp đầu vào")
     p_det.add_argument("-t", "--threshold", type=float, default=0.55, help="Ngưỡng độ tin cậy tối thiểu (0.0 - 1.0)")
-    p_det.add_argument("-g", "--gap-seconds", type=float, default=2.0, help="Khoảng thời gian tách sự cố (giây)")
+    p_det.add_argument("-g", "--gap-seconds", type=float, default=30.0, help="Khoảng thời gian gộp phiên sự cố cùng nguồn/BSSID (mặc định: 30s)")
+    p_det.add_argument("--min-frames", type=int, default=None, help="Số khung tối thiểu để tạo sự cố (mặc định: 2 trên luồng lớn)")
     p_det.add_argument("--wpa-key", action="append", metavar="PSK[:SSID]", help="Khóa giải mã WPA/WPA2 truyền cho tshark khi đọc PCAP/CAP")
     p_det.add_argument("--trusted-ap", action="append", metavar="BSSID[=SSID]", help="Khai báo AP hợp pháp để phát hiện chính xác RogueAP / Evil_Twin")
     p_det.add_argument("--no-context", action="store_true", help="Tắt lớp kiểm tra ngữ cảnh giao thức có trạng thái trên PCAP")
@@ -658,7 +671,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_live.add_argument("-b", "--batch-size", type=int, default=25, help="Số gói tin xử lý mỗi lô")
     p_live.add_argument("-t", "--threshold", type=float, default=0.55, help="Ngưỡng độ tin cậy báo động")
-    p_live.add_argument("-g", "--gap-seconds", type=float, default=2.0, help="Khoảng gom cụm sự cố (giây)")
+    p_live.add_argument("-g", "--gap-seconds", type=float, default=30.0, help="Cửa sổ duy trì phiên sự cố đang diễn ra (mặc định: 30s)")
+    p_live.add_argument("--alert-cooldown", type=float, default=10.0, help="Chu kỳ tối thiểu giữa 2 lần in nhắc lại cùng một sự cố đang diễn ra (giây)")
+    p_live.add_argument("--min-frames", type=int, default=2, help="Số khung tối thiểu để kích hoạt cảnh báo sự cố trực tiếp")
     p_live.add_argument("-c", "--channel", type=int, help="Khóa cố định card thu vào kênh chỉ định")
     p_live.add_argument("--hop-channels", action="store_true", help="Tự động nhảy kênh quét băng tần 2.4GHz")
     p_live.add_argument("--auto-airmon", action="store_true", help="Tự động chuyển card sang Monitor Mode bằng airmon-ng")

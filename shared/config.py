@@ -42,6 +42,7 @@ SOURCE_METADATA_COLUMNS = [
 METADATA_COLUMNS = SOURCE_METADATA_COLUMNS + [
     TIME_COLUMN,
     "frame.number",
+    "frame.len",
     "frame.encap_type",
     "wlan_radio.channel",
     "wlan_radio.frequency",
@@ -69,7 +70,6 @@ DROP_COLUMNS = [
 ]
 
 EXCLUDED_HARDWARE_FEATURES = frozenset({
-    "frame.len",
     "frame.time",
     "frame.time_relative",
     "radiotap.channel.flags.cck",
@@ -88,8 +88,14 @@ EXCLUDED_HARDWARE_FEATURES = frozenset({
     "wlan_radio.duration",
     "wlan_radio.end_tsf",
     "wlan_radio.phy",
+    "wlan_radio.signal_dbm",
     "wlan_radio.start_tsf",
     "wlan_radio.timestamp",
+    "tcp.time_relative",
+    "arp.src.hw_mac",
+    "arp.dst.hw_mac",
+    "arp.src.proto_ipv4",
+    "arp.dst.proto_ipv4",
 })
 
 IMPERSONATION_LABELS = {"Deauth", "Disas", "Kr00k", "RogueAP", "Evil_Twin"}

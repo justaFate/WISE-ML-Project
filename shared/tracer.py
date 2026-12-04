@@ -1,10 +1,11 @@
-"""Multi-layer attack source attribution and temporal incident aggregation."""
+"""Multi-layer attack source attribution, session-level incident grouping, and stateful live alert deduplication."""
 
 from collections import Counter
 from datetime import datetime, timezone
 import json
 import math
 from pathlib import Path
+import time
 
 import numpy as np
 
@@ -100,12 +101,30 @@ def _most_common_port(rows: list[dict], cols: list[str]) -> int | None:
     return counts.most_common(1)[0][0] if counts else None
 
 
+def _session_anchor(row: dict, label: str) -> str:
+    bssid = normalize_mac(row.get("wlan.bssid"))
+    if label in NETWORK_LAYER_LABELS:
+        src_ip = (
+            normalize_token(row.get("ip.src"))
+            or normalize_token(row.get("ipv6.src"))
+            or normalize_token(row.get("arp.src.proto_ipv4"))
+        )
+        if src_ip:
+            return src_ip
+        src_mac = normalize_mac(row.get("wlan.sa")) or normalize_mac(row.get("eth.src"))
+        return src_mac or bssid or "l3_session"
+    if bssid and not is_broadcast_or_multicast_mac(bssid):
+        return bssid
+    src_mac = normalize_mac(row.get("wlan.ta")) or normalize_mac(row.get("wlan.sa"))
+    return src_mac or "l2_session"
+
+
 def attribute_incident_frames(
     rows: list[dict],
     attack_label: str,
     extra_notes: list[str] | None = None,
 ) -> dict:
-    """Extract attacker source, victim target, and RF metadata for an incident cluster."""
+    """Extract primary attacker source, victim target, and RF context for an incident session."""
     _, bssid_val, _ = _top_valid_values(rows, ["wlan.bssid"], is_mac=True, allow_broadcast_mac=False)
     _, ssid_val, _ = _top_valid_values(rows, ["wlan.ssid"], is_mac=False)
 
@@ -230,10 +249,11 @@ def build_incidents_from_predictions(
     predicted_indices: np.ndarray,
     confidences: np.ndarray,
     minimum_confidence: float = 0.55,
-    gap_seconds: float = 2.0,
+    gap_seconds: float = 30.0,
+    min_frames: int = 1,
     context_notes: dict[int, str] | None = None,
 ) -> list[dict]:
-    """Group frame-level attack predictions above confidence threshold into time-ordered incidents."""
+    """Aggregate attack frames into session-level security incidents keyed by attack type and network/source anchor."""
     notes_map = context_notes or {}
     attack_records: list[tuple[float, int, int, float, dict, str | None]] = []
     fallback_clock = 0.0
@@ -255,12 +275,14 @@ def build_incidents_from_predictions(
 
     attack_records.sort(key=lambda item: (item[0], item[1]))
 
-    by_class: dict[int, list[tuple[float, int, int, float, dict, str | None]]] = {}
+    by_session: dict[tuple[int, str], list[tuple[float, int, int, float, dict, str | None]]] = {}
     for rec in attack_records:
-        by_class.setdefault(rec[2], []).append(rec)
+        label = LABELS[rec[2]]
+        anchor = _session_anchor(rec[4], label)
+        by_session.setdefault((rec[2], anchor), []).append(rec)
 
     raw_incidents: list[dict] = []
-    for cls_id, items in by_class.items():
+    for (cls_id, _), items in by_session.items():
         clusters: list[list[tuple[float, int, int, float, dict, str | None]]] = [[items[0]]]
         for rec in items[1:]:
             if rec[0] - clusters[-1][-1][0] > gap_seconds:
@@ -270,6 +292,8 @@ def build_incidents_from_predictions(
 
         label = LABELS[cls_id]
         for cluster in clusters:
+            if len(cluster) < min_frames:
+                continue
             t_start = cluster[0][0]
             t_end = cluster[-1][0]
             confs = [c[3] for c in cluster]
@@ -294,6 +318,86 @@ def build_incidents_from_predictions(
         inc.pop("_sort_ts", None)
         inc["incident_id"] = f"INC-{idx:04d}"
     return raw_incidents
+
+
+class LiveIncidentMerger:
+    """Deduplicates and merges ongoing attacks across streaming batches with configurable alert cooldown."""
+
+    def __init__(self, gap_seconds: float = 30.0, cooldown_seconds: float = 10.0, min_frames: int = 2):
+        self.gap_seconds = gap_seconds
+        self.cooldown_seconds = cooldown_seconds
+        self.min_frames = min_frames
+        self._sessions: dict[tuple[str, str], dict] = {}
+        self._completed: list[dict] = []
+        self._counter = 0
+
+    def ingest_batch(
+        self,
+        raw_rows: list[dict],
+        predicted_indices: np.ndarray,
+        confidences: np.ndarray,
+        minimum_confidence: float = 0.55,
+        context_notes: dict[int, str] | None = None,
+    ) -> list[tuple[str, dict]]:
+        batch_incs = build_incidents_from_predictions(
+            raw_rows,
+            predicted_indices,
+            confidences,
+            minimum_confidence=minimum_confidence,
+            gap_seconds=self.gap_seconds,
+            min_frames=1,
+            context_notes=context_notes,
+        )
+        now_wall = time.monotonic()
+        emitted: list[tuple[str, dict]] = []
+
+        for inc in batch_incs:
+            src_val = (inc.get("source") or {}).get("value") or inc.get("bssid") or "unknown"
+            key = (inc["attack"], src_val)
+            existing = self._sessions.get(key)
+
+            if existing is not None and (now_wall - existing["_last_wall"]) <= self.gap_seconds:
+                prev_frames = existing["frames"]
+                new_total = prev_frames + inc["frames"]
+                existing["confidence"] = round(
+                    (existing["confidence"] * prev_frames + inc["confidence"] * inc["frames"]) / new_total, 4
+                )
+                existing["confidence_max"] = max(existing["confidence_max"], inc["confidence_max"])
+                existing["frames"] = new_total
+                existing["time_end"] = inc["time_end"]
+                existing["_last_wall"] = now_wall
+                if not existing.get("ssid") and inc.get("ssid"):
+                    existing["ssid"] = inc["ssid"]
+
+                if not existing["_alerted"] and existing["frames"] >= self.min_frames:
+                    self._counter += 1
+                    existing["incident_id"] = f"LIVE-{self._counter:04d}"
+                    existing["_alerted"] = True
+                    existing["_last_alert_wall"] = now_wall
+                    emitted.append(("MỚI", dict(existing)))
+                elif existing["_alerted"] and (now_wall - existing["_last_alert_wall"]) >= self.cooldown_seconds:
+                    existing["_last_alert_wall"] = now_wall
+                    emitted.append(("TIẾP DIỄN", dict(existing)))
+            else:
+                if existing is not None and existing["_alerted"]:
+                    self._completed.append(existing)
+                state = dict(inc)
+                state["_last_wall"] = now_wall
+                state["_alerted"] = state["frames"] >= self.min_frames
+                state["_last_alert_wall"] = now_wall
+                if state["_alerted"]:
+                    self._counter += 1
+                    state["incident_id"] = f"LIVE-{self._counter:04d}"
+                    emitted.append(("MỚI", dict(state)))
+                self._sessions[key] = state
+
+        return [(status, {k: v for k, v in item.items() if not k.startswith("_")}) for status, item in emitted]
+
+    def finalize_incidents(self) -> list[dict]:
+        all_items = list(self._completed) + [s for s in self._sessions.values() if s.get("_alerted")]
+        cleaned = [{k: v for k, v in item.items() if not k.startswith("_")} for item in all_items]
+        cleaned.sort(key=lambda x: x.get("incident_id", ""))
+        return cleaned
 
 
 def format_source_summary(incident: dict) -> str:

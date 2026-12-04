@@ -1,131 +1,99 @@
 ╭───────────────────────────────────────────────────────────────────────────────────────╮
 │ WIDS-CLI — PHÂN TÍCH & TRUY VẾT TẤN CÔNG MẠNG KHÔNG DÂY                               │
 │ • Nguồn dữ liệu : shared/sample_captures/lab_multi_attacks-01.cap (PCAP/CAP (tshark)) │
-│ • Mô hình chính : LIGHTGBM | Ngưỡng tin cậy: 0.55 | Cửa sổ gom cụm: 2.0s              │
+│ • Mô hình chính : LIGHTGBM | Ngưỡng tin cậy: 0.55 | Cửa sổ gom cụm: 30.0s             │
 ╰───────────────────────────────────────────────────────────────────────────────────────╯
                So sánh Trực tiếp 3 Mô hình trên Tập Đầu vào Hiện tại                
 ╭────────────────────┬────────────────┬──────────┬───────────────┬─────────────────╮
 │ Mô hình            │ Khung tấn công │ Số sự cố │ Độ tin cậy TB │ Độ trễ (ms/gói) │
 ├────────────────────┼────────────────┼──────────┼───────────────┼─────────────────┤
-│ LIGHTGBM (Default) │             89 │       10 │         77.8% │          0.5225 │
-│ RANDOM_FOREST      │              0 │        0 │         40.7% │          0.3831 │
-│ MLP                │             77 │       11 │         79.8% │          0.1294 │
+│ LIGHTGBM (Default) │             89 │        9 │         77.7% │          0.4301 │
+│ RANDOM_FOREST      │              0 │        0 │         40.6% │          0.3943 │
+│ MLP                │             92 │       10 │         81.2% │          0.1065 │
 ╰────────────────────┴────────────────┴──────────┴───────────────┴─────────────────╯
-[+] Đã quét 134 khung tin (nạp: 1.16s, suy luận: 44.8 ms ~ 0.3343 ms/gói)
-    ├─ Khung bình thường / dưới ngưỡng : 41
-    ├─ Khung tấn công phát hiện        : 93 (SSDP: 15, Deauth: 11, Botnet: 8, Disas: 7, Website_spoofing: 7, Kr00k: 6, (Re)Assoc: 6, Evil_Twin: 6, 
-RogueAP: 6, SQL_Injection: 6, Malware: 6, SSH: 5, Krack: 4)
-    └─ Số sự cố (Incidents) sau gom cụm: 13
+[+] Đã quét 134 khung tin (nạp: 1.03s, suy luận: 42.0 ms ~ 0.3134 ms/gói)
+    ├─ Khung bình thường / dưới ngưỡng : 57
+    ├─ Khung tấn công phát hiện        : 77 (SSDP: 15, Deauth: 13, Disas: 9, (Re)Assoc: 8, SQL_Injection: 8, Kr00k: 6, Evil_Twin: 6, RogueAP: 6, 
+Krack: 4, Website_spoofing: 1, Malware: 1)
+    └─ Số sự cố (Incidents) sau gom cụm: 9
 
                                      Danh sách Sự cố & Truy vết Nguồn gốc (lab_multi_attacks-01.cap — LIGHTGBM)                                     
-╭──────────┬─────────────────┬──────────────────┬──────────┬────────┬─────────────┬─────────────────────┬────────────────────┬─────────────────────╮
-│          │                 │                  │          │        │             │                     │                    │ Ngữ cảnh Vô tuyến   │
-│          │                 │                  │          │        │             │ Nguồn tấn công (IP  │                    │ (BSSID / SSID /     │
-│ ID       │ Thời gian (UTC) │ Loại tấn công    │  Mức độ  │ Số gói │  Độ tin cậy │ / MAC / Vendor)     │ Mục tiêu (Target)  │ Kênh / RSSI)        │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0001 │ 08:13:30.180Z   │ Deauth           │  MEDIUM  │     11 │       92.1% │ wlan.ta=0c:9d:92:5… │ 24:f5:a2:ea:86:c3  │ BSSID:              │
-│          │ (+0.2s)         │                  │          │        │ (max 92.3%) │ (ASUSTek Computer   │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ Inc.) [Mạo danh AP] │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -38.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0002 │ 08:13:38.270Z   │ Disas            │  MEDIUM  │      7 │       92.0% │ wlan.ta=00:c0:ca:a… │ 24:f5:a2:ea:86:c3  │ BSSID:              │
-│          │ (+0.2s)         │                  │          │        │ (max 92.0%) │ (Alfa Network Inc.) │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ [Mạo danh AP]       │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -41.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0003 │ 08:13:38.550Z   │ Kr00k            │ CRITICAL │      6 │       94.0% │ wlan.ta=0c:9d:92:5… │ 24:f5:a2:ea:86:c3  │ BSSID:              │
-│          │ (+0.1s)         │                  │          │        │ (max 94.0%) │ (ASUSTek Computer   │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ Inc.) [Mạo danh AP] │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -51.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Gần (3 - 10m)]     │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0004 │ 08:13:46.270Z   │ (Re)Assoc        │  MEDIUM  │      6 │       92.0% │ wlan.sa=00:c0:ca:a… │ 0c:9d:92:54:fe:34  │ BSSID:              │
-│          │ (+0.1s)         │                  │          │        │ (max 92.0%) │ (Alfa Network Inc.) │ (ASUSTek Computer  │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │                    │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -43.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0005 │ 08:13:54.000Z   │ Evil_Twin        │ CRITICAL │      6 │       93.0% │ wlan.ta=24:0a:c4:9… │ ff:ff:ff:ff:ff:ff  │ BSSID:              │
-│          │ (+0.5s)         │                  │          │        │ (max 93.0%) │ (Espressif Inc.)    │ (Broadcast)        │ 24:0a:c4:99:11:22   │
-│          │                 │                  │          │        │             │ [Mạo danh AP]       │                    │ (Espressif Inc.)    │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -36.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0006 │ 08:14:02.000Z   │ RogueAP          │ CRITICAL │      6 │       93.0% │ wlan.ta=50:3e:aa:b… │ ff:ff:ff:ff:ff:ff  │ BSSID:              │
-│          │ (+0.5s)         │                  │          │        │ (max 93.0%) │ (TP-Link            │ (Broadcast)        │ 50:3e:aa:bb:cc:dd   │
-│          │                 │                  │          │        │             │ Technologies) [Mạo  │                    │ (TP-Link            │
-│          │                 │                  │          │        │             │ danh AP]            │                    │ Technologies)       │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Rogue-Open-AP │
-│          │                 │                  │          │        │             │                     │                    │ Ch 11 | -49.0 dBm   │
-│          │                 │                  │          │        │             │                     │                    │ [Gần (3 - 10m)]     │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0007 │ 08:14:10.100Z   │ Krack            │ CRITICAL │      4 │       93.0% │ wlan.sa=0c:9d:92:5… │ 24:f5:a2:ea:86:c3  │ BSSID:              │
-│          │ (+0.1s)         │                  │          │        │ (max 93.0%) │ (ASUSTek Computer   │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ Inc.)               │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -48.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Gần (3 - 10m)]     │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0008 │ 08:14:18.000Z   │ Website_spoofing │   HIGH   │      7 │       90.9% │ arp.src.proto_ipv4… │ 192.168.1.50       │ BSSID:              │
-│          │ (+0.6s)         │                  │          │        │ (max 92.0%) │ [00:c0:ca:a8:26:3e] │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ (Alfa Network Inc.) │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -40.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0009 │ 08:14:26.000Z   │ SQL_Injection    │   HIGH   │      6 │       94.0% │ ip.src=192.168.1.7… │ 192.168.1.10:80    │ BSSID:              │
-│          │ (+0.2s)         │                  │          │        │ (max 94.0%) │ [00:c0:ca:a8:26:3e] │ (ASUSTek Computer  │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ (Alfa Network Inc.) │ Inc.)              │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │                    │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -44.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0010 │ 08:14:34.000Z   │ SSDP             │   HIGH   │     15 │       97.1% │ ip.src=192.168.1.7… │ 239.255.255.250:1… │ BSSID:              │
-│          │ (+0.3s)         │                  │          │        │ (max 97.5%) │ [00:c0:ca:a8:26:3e] │                    │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ (Alfa Network Inc.) │                    │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │                    │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -46.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Gần (3 - 10m)]     │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0011 │ 08:14:42.120Z   │ SSH              │   HIGH   │      5 │       91.0% │ ip.src=192.168.2.1… │ 192.168.2.50:46961 │ BSSID:              │
-│          │ (+0.2s)         │                  │          │        │ (max 91.0%) │ [00:0c:29:cf:08:aa] │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ (VMware, Inc.)      │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -35.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0012 │ 08:14:50.000Z   │ Botnet           │   HIGH   │      8 │       92.0% │ ip.src=192.168.2.2… │ 198.51.100.42:8080 │ BSSID:              │
-│          │ (+0.3s)         │                  │          │        │ (max 92.0%) │ [04:ed:33:e0:24:82] │ (ASUSTek Computer  │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ (Intel Corporate)   │ Inc.)              │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │                    │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -31.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-├──────────┼─────────────────┼──────────────────┼──────────┼────────┼─────────────┼─────────────────────┼────────────────────┼─────────────────────┤
-│ INC-0013 │ 08:14:58.000Z   │ Malware          │ CRITICAL │      6 │       85.3% │ ip.src=192.168.2.1… │ 192.168.2.50:62353 │ BSSID:              │
-│          │ (+0.3s)         │                  │          │        │ (max 91.0%) │ [00:0c:29:cf:08:aa] │ (Belkin            │ 0c:9d:92:54:fe:34   │
-│          │                 │                  │          │        │             │ (VMware, Inc.)      │ International      │ (ASUSTek Computer   │
-│          │                 │                  │          │        │             │                     │ Inc.)              │ Inc.)               │
-│          │                 │                  │          │        │             │                     │                    │ SSID: Corp-WPA2-Lab │
-│          │                 │                  │          │        │             │                     │                    │ Ch 6 | -34.0 dBm    │
-│          │                 │                  │          │        │             │                     │                    │ [Rất gần (< 3m)]    │
-╰──────────┴─────────────────┴──────────────────┴──────────┴────────┴─────────────┴─────────────────────┴────────────────────┴─────────────────────╯
+╭──────────┬─────────────────┬───────────────┬──────────┬────────┬─────────────┬──────────────────────┬─────────────────────┬──────────────────────╮
+│          │                 │               │          │        │             │                      │                     │ Ngữ cảnh Vô tuyến    │
+│          │                 │               │          │        │             │ Nguồn tấn công (IP / │                     │ (BSSID / SSID / Kênh │
+│ ID       │ Thời gian (UTC) │ Loại tấn công │  Mức độ  │ Số gói │  Độ tin cậy │ MAC / Vendor)        │ Mục tiêu (Target)   │ / RSSI)              │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0001 │ 08:13:30.140Z   │ Deauth        │  MEDIUM  │     13 │       92.1% │ wlan.ta=0c:9d:92:54… │ 24:f5:a2:ea:86:c3   │ BSSID:               │
+│          │ (+0.2s)         │               │          │        │ (max 92.3%) │ (ASUSTek Computer    │ (Belkin             │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │ Inc.) [Mạo danh AP]  │ International Inc.) │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -38.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Rất gần (< 3m)]     │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0002 │ 08:13:38.210Z   │ Disas         │  MEDIUM  │      9 │       92.0% │ wlan.ta=00:c0:ca:a8… │ 24:f5:a2:ea:86:c3   │ BSSID:               │
+│          │ (+0.2s)         │               │          │        │ (max 92.0%) │ (Alfa Network Inc.)  │ (Belkin             │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │ [Mạo danh AP]        │ International Inc.) │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -41.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Rất gần (< 3m)]     │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0003 │ 08:13:38.550Z   │ Kr00k         │ CRITICAL │      6 │       94.0% │ wlan.ta=0c:9d:92:54… │ 24:f5:a2:ea:86:c3   │ BSSID:               │
+│          │ (+0.1s)         │               │          │        │ (max 94.0%) │ (ASUSTek Computer    │ (Belkin             │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │ Inc.) [Mạo danh AP]  │ International Inc.) │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -51.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Gần (3 - 10m)]      │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0004 │ 08:13:46.210Z   │ (Re)Assoc     │  MEDIUM  │      8 │       92.0% │ wlan.sa=00:c0:ca:a8… │ 0c:9d:92:54:fe:34   │ BSSID:               │
+│          │ (+0.2s)         │               │          │        │ (max 92.0%) │ (Alfa Network Inc.)  │ (ASUSTek Computer   │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │                      │ Inc.)               │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -43.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Rất gần (< 3m)]     │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0005 │ 08:13:54.000Z   │ Evil_Twin     │ CRITICAL │      6 │       93.0% │ wlan.ta=24:0a:c4:99… │ ff:ff:ff:ff:ff:ff   │ BSSID:               │
+│          │ (+0.5s)         │               │          │        │ (max 93.0%) │ (Espressif Inc.)     │ (Broadcast)         │ 24:0a:c4:99:11:22    │
+│          │                 │               │          │        │             │ [Mạo danh AP]        │                     │ (Espressif Inc.)     │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -36.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Rất gần (< 3m)]     │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0006 │ 08:14:02.000Z   │ RogueAP       │ CRITICAL │      6 │       93.0% │ wlan.ta=50:3e:aa:bb… │ ff:ff:ff:ff:ff:ff   │ BSSID:               │
+│          │ (+0.5s)         │               │          │        │ (max 93.0%) │ (TP-Link             │ (Broadcast)         │ 50:3e:aa:bb:cc:dd    │
+│          │                 │               │          │        │             │ Technologies) [Mạo   │                     │ (TP-Link             │
+│          │                 │               │          │        │             │ danh AP]             │                     │ Technologies)        │
+│          │                 │               │          │        │             │                      │                     │ SSID: Rogue-Open-AP  │
+│          │                 │               │          │        │             │                      │                     │ Ch 11 | -49.0 dBm    │
+│          │                 │               │          │        │             │                      │                     │ [Gần (3 - 10m)]      │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0007 │ 08:14:10.100Z   │ Krack         │ CRITICAL │      4 │       93.0% │ wlan.sa=0c:9d:92:54… │ 24:f5:a2:ea:86:c3   │ BSSID:               │
+│          │ (+0.1s)         │               │          │        │ (max 93.0%) │ (ASUSTek Computer    │ (Belkin             │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │ Inc.)                │ International Inc.) │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -48.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Gần (3 - 10m)]      │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0008 │ 08:14:34.000Z   │ SSDP          │   HIGH   │     15 │       97.1% │ ip.src=192.168.1.77… │ 239.255.255.250:19… │ BSSID:               │
+│          │ (+0.3s)         │               │          │        │ (max 97.5%) │ [00:c0:ca:a8:26:3e]  │                     │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │ (Alfa Network Inc.)  │                     │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -46.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Gần (3 - 10m)]      │
+├──────────┼─────────────────┼───────────────┼──────────┼────────┼─────────────┼──────────────────────┼─────────────────────┼──────────────────────┤
+│ INC-0009 │ 08:14:50.000Z   │ SQL_Injection │   HIGH   │      8 │       85.9% │ ip.src=192.168.2.24… │ 198.51.100.42:8080  │ BSSID:               │
+│          │ (+0.3s)         │               │          │        │ (max 89.0%) │ [04:ed:33:e0:24:82]  │ (ASUSTek Computer   │ 0c:9d:92:54:fe:34    │
+│          │                 │               │          │        │             │ (Intel Corporate)    │ Inc.)               │ (ASUSTek Computer    │
+│          │                 │               │          │        │             │                      │                     │ Inc.)                │
+│          │                 │               │          │        │             │                      │                     │ SSID: Corp-WPA2-Lab  │
+│          │                 │               │          │        │             │                      │                     │ Ch 6 | -31.0 dBm     │
+│          │                 │               │          │        │             │                      │                     │ [Rất gần (< 3m)]     │
+╰──────────┴─────────────────┴───────────────┴──────────┴────────┴─────────────┴──────────────────────┴─────────────────────┴──────────────────────╯
 ╭───────────────────────────────────────────────────── Phân tích Ngữ cảnh & Cảnh báo Mạo danh ─────────────────────────────────────────────────────╮
 │ • INC-0001 (Deauth): Mạo danh MAC của AP (0c:9d:92:54:fe:34) để phát khung ngắt kết nối (cự ly ước lượng: Rất gần (< 3m), RSSI=-38.0 dBm).       │
 │ • INC-0002 (Disas): Khung quản trị 802.11 không xác thực; địa chỉ MAC nguồn có thể bị giả mạo (MAC Spoofing).                                    │
@@ -133,11 +101,6 @@ RogueAP: 6, SQL_Injection: 6, Malware: 6, SSH: 5, Krack: 4)
 │ • INC-0005 (Evil_Twin): BSSID lạ 24:0a:c4:99:11:22 phát trùng SSID tin cậy 'Corp-WPA2-Lab'.                                                      │
 │ • INC-0006 (RogueAP): Access Point 50:3e:aa:bb:cc:dd không nằm trong danh sách AP tin cậy.                                                       │
 │ • INC-0007 (Krack): Khung EAPOL M3/RC7 từ 0c:9d:92:54:fe:34 bị phát lại 3 lần (Key Reinstallation).                                              │
-│ • INC-0008 (Website_spoofing): Xung đột ARP cho IP 192.168.1.1: nhiều MAC ['00:c0:ca:a8:26:3e', '0c:9d:92:54:fe:34'].                            │
-│ • INC-0009 (SQL_Injection): Mẫu SQL Injection trong HTTP URI: /items.php?id=1'%20UNION%20SELECT%20username,password%20FROM%20users--             │
-│ • INC-0011 (SSH): Phát hiện dò quét mật khẩu SSH tần suất cao (4 phiên TCP liên tiếp).                                                           │
-│ • INC-0012 (Botnet): Phát hiện luồng điều khiển C2 HTTP đáng ngờ tới đường dẫn '/gate.php'.                                                      │
-│ ... và 1 ghi chú tương tự trong tệp xuất JSON.                                                                                                   │
 ╰──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────╯
-[✓] Đã xuất báo cáo JSON chi tiết tại: evidence/cli_runs/pcap_multi_attacks_alerts.json
-[✓] Đã xuất bảng sự cố CSV tại: evidence/cli_runs/pcap_multi_attacks_alerts.csv
+[✓] Đã xuất báo cáo JSON chi tiết tại: evidence/cli_runs/pcap_13attacks_alerts.json
+[✓] Đã xuất bảng sự cố CSV tại: evidence/cli_runs/pcap_13attacks_alerts.csv

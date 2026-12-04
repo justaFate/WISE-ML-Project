@@ -7,7 +7,7 @@ import warnings
 import joblib
 import numpy as np
 
-from shared.config import EXCLUDED_HARDWARE_FEATURES, INDEX_TO_LABEL, LABELS
+from shared.config import INDEX_TO_LABEL, LABELS
 from shared.feature_pipeline import LiveFeatureProcessor
 from shared.wireless_context import WirelessContextInspector
 
@@ -21,6 +21,15 @@ warnings.filterwarnings("ignore", message="Trying to unpickle estimator")
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_MODEL = "lightgbm"
 SUPPORTED_MODELS = ("lightgbm", "random_forest", "mlp")
+
+LEGACY_LGBM_EXCLUDED = frozenset({
+    "frame.len", "frame.time", "frame.time_relative",
+    "radiotap.channel.flags.cck", "radiotap.channel.flags.ofdm", "radiotap.channel.freq",
+    "radiotap.datarate", "radiotap.dbm_antsignal", "radiotap.length", "radiotap.mactime",
+    "radiotap.present.tsft", "radiotap.rxflags", "radiotap.timestamp.ts", "radiotap.vendor_oui",
+    "wlan.fixed.timestamp", "wlan_radio.data_rate", "wlan_radio.duration", "wlan_radio.end_tsf",
+    "wlan_radio.phy", "wlan_radio.start_tsf", "wlan_radio.timestamp",
+})
 
 
 class ModelPredictor:
@@ -46,7 +55,20 @@ class ModelPredictor:
         self.label_mapping: dict[int, str] = {
             int(k): v for k, v in self.metadata.get("label_mapping", INDEX_TO_LABEL).items()
         }
-        zeroed = EXCLUDED_HARDWARE_FEATURES if key == "lightgbm" else frozenset()
+
+        if "excluded_columns" in self.metadata:
+            zeroed = frozenset(self.metadata["excluded_columns"])
+        elif key == "lightgbm":
+            zeroed = LEGACY_LGBM_EXCLUDED
+        else:
+            zeroed = frozenset()
+
+        raw_priors = self.metadata.get("class_priors")
+        if raw_priors and len(raw_priors) == len(LABELS):
+            self.class_priors = np.asarray(raw_priors, dtype=np.float32)
+        else:
+            self.class_priors = None
+
         self.processor = LiveFeatureProcessor(
             self.feature_columns,
             self.metadata.get("col_defaults", {}),
@@ -54,15 +76,21 @@ class ModelPredictor:
             zeroed_columns=zeroed,
         )
 
+    def reset_state(self) -> None:
+        self.processor.reset_stream_state()
+
     def predict_proba_rows(
         self,
         raw_rows: list[dict],
         suppress_session_clocks: bool = False,
         chunk_size: int = 50_000,
+        reset_stream: bool = True,
     ) -> np.ndarray:
         n_rows = len(raw_rows)
         if n_rows == 0:
             return np.empty((0, len(LABELS)), dtype=np.float32)
+        if reset_stream:
+            self.processor.reset_stream_state()
 
         full_probs = np.zeros((n_rows, len(LABELS)), dtype=np.float32)
         classes = getattr(self.model, "classes_", np.arange(len(LABELS)))
@@ -80,6 +108,11 @@ class ModelPredictor:
             else:
                 preds = np.asarray(self.model.predict(X), dtype=int)
                 full_probs[np.arange(start, stop), preds] = 1.0
+
+        if self.class_priors is not None:
+            adjusted = full_probs * self.class_priors[None, :]
+            denom = np.maximum(adjusted.sum(axis=1, keepdims=True), 1e-12)
+            full_probs = adjusted / denom
         return full_probs
 
     def predict_rows(
@@ -87,8 +120,13 @@ class ModelPredictor:
         raw_rows: list[dict],
         live_or_pcap: bool = False,
         context_inspector: WirelessContextInspector | None = None,
+        reset_stream: bool = True,
     ) -> tuple[np.ndarray, np.ndarray, dict[int, str]]:
-        probs = self.predict_proba_rows(raw_rows, suppress_session_clocks=live_or_pcap)
+        probs = self.predict_proba_rows(
+            raw_rows,
+            suppress_session_clocks=live_or_pcap,
+            reset_stream=reset_stream,
+        )
         if len(probs) == 0:
             return np.empty(0, dtype=np.int64), np.empty(0, dtype=np.float32), {}
 

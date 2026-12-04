@@ -8,13 +8,13 @@ Hệ thống phát hiện xâm nhập mạng không dây IEEE 802.11 và truy v�
 
 Hệ thống tách luồng xử lý gói tin thành hai nhánh song song ngay từ tầng thu thập (`tshark` / bộ đọc CSV):
 
-1. **Nhánh Đặc trưng Giao thức (Protocol Feature Pipeline):**
-   * Giải mã đồng nhất các kiểu dữ liệu của khung tin 802.11 và TCP/IP (số thực, thập lục phân `0x...`, trường đa trị, cờ logic và từ điển phân loại tần suất cao).
-   * Loại bỏ hoàn toàn địa chỉ định danh (`MAC`, `IP`, `BSSID`, `SSID`) và các trường đồng hồ phiên thu thập (`radiotap.timestamp.ts`, `frame.time`, `wlan_radio.timestamp`, `tcp.time_relative`) để chống rò rỉ dữ liệu (*Anti-Leakage*) và duy trì độ chính xác ổn định trên các card mạng khác nhau.
-   * Kết hợp lớp kiểm tra ngữ cảnh giao thức có trạng thái (`WirelessContextInspector`) trên luồng trực tiếp/PCAP cho các cuộc tấn công đa khung tin (ngập lụt quản trị L2, trùng `SSID` khác `BSSID` trong `Evil_Twin`, điểm phát lạ `RogueAP`, lặp `EAPOL Replay Counter` trong `Krack`, khóa rỗng `Kr00k`, xung đột `ARP` trong `Website_spoofing` và mẫu tải trọng `SQL_Injection`).
-2. **Nhánh Truy vết Nguồn gốc Đa tầng (Multi-Layer Source Attribution):**
+1. **Nhánh Đặc trưng Giao thức & Cửa sổ Luồng Nhân quả (Protocol + Causal Flow-Window Pipeline):**
+   * Giải mã đồng nhất 241 đặc trưng khung tin IEEE 802.11 và TCP/IP (số thực, thập lục phân `0x...`, tổng độ dài trường đa trị `wlan.tag.length`, chuỗi thứ tự Information Elements `wlan.tag`, cờ logic và từ điển phân loại tần suất cao), đồng thời trích xuất 8 đặc trưng luồng nhân quả `O(1)` theo thời gian thực (`flow.src_iat`, `flow.src_pkt_rate_1s`, `flow.src_byte_rate_1s`, `flow.conv_pkt_rate_1s`, `flow.conv_mean_len_1s`, `flow.conv_std_len_1s`, `flow.src_mgmt_ratio_1s`, `flow.src_port_churn_1s`).
+   * Loại bỏ hoàn toàn địa chỉ định danh (`MAC`, `IP`, `BSSID`, `SSID`, `ARP MAC/IP`) và các trường đồng hồ phiên thu thập (`radiotap.timestamp.ts`, `frame.time`, `wlan_radio.timestamp`, `tcp.time_relative`) để chống rò rỉ dữ liệu (*Anti-Leakage*) và duy trì độ chính xác ổn định trên các card mạng khác nhau.
+   * Kết hợp lớp kiểm chứng trạng thái tầng Liên kết IEEE 802.11 (`WirelessContextInspector`) trên luồng trực tiếp/PCAP đối với các bất thường giao thức L2 (ngập lụt quản trị, trùng `SSID` khác `BSSID` trong `Evil_Twin`, điểm phát lạ đối chiếu `--trusted-ap`, lặp `EAPOL Replay Counter` trong `Krack`, và rò rỉ khung CCMP khóa rỗng sau Disassociation của `Kr00k`); toàn bộ phân loại tầng 3–7 hoàn toàn do mô hình Học máy đảm nhiệm.
+2. **Nhánh Truy vết Nguồn gốc & Gom cụm Chiến dịch Đa tầng (Multi-Layer Attribution & Session Grouping):**
    * Bảo toàn siêu dữ liệu định danh ở tầng Liên kết dữ liệu (`wlan.sa`, `wlan.ta`, `wlan.da`, `wlan.ra`, `wlan.bssid`, `wlan.ssid`, `eth.src`, `eth.dst`), tầng ARP (`arp.src.hw_mac`, `arp.src.proto_ipv4`) và tầng Mạng/Giao vận (`ip.src`, `ip.dst`, `ipv6.src`, `tcp/udp.port`).
-   * Tự động tra cứu tên hãng sản xuất phần cứng qua cơ sở dữ liệu **IEEE OUI**, quy đổi tần số vô tuyến (`MHz`) sang kênh Wi-Fi, ước lượng khoảng cách vật lý từ cường độ sóng **RSSI (`dBm`)**, gom cụm các khung tin rời rạc thành **Sự cố (`Incident`)** và gắn cảnh báo mạo danh (**`[Mạo danh AP]`**) đối với các khung quản trị không xác thực.
+   * Tự động tra cứu tên hãng sản xuất phần cứng qua cơ sở dữ liệu **IEEE OUI**, quy đổi tần số vô tuyến (`MHz`) sang kênh Wi-Fi, ước lượng khoảng cách vật lý từ cường độ sóng **RSSI (`dBm`)**, gom cụm các khung tin rời rạc thành **Chiến dịch/Sự cố (`Incident`)** theo khóa phiên `(attack, bssid/source_ip)` kèm lọc nhiễu đơn khung (`--min-frames`), hợp nhất cảnh báo liên lô khi bắt sống (`LiveIncidentMerger` với `--alert-cooldown`) và gắn cảnh báo mạo danh (**`[Mạo danh AP]`**) đối với các khung quản trị không xác thực.
 
 ---
 
@@ -40,17 +40,20 @@ Tập dữ liệu được chia theo trật tự thời gian nghiêm ngặt trê
 ├── shared/
 │   ├── config.py           # Cấu hình 14 nhãn AWID3, danh sách cột đặc trưng, cột truy vết & hồ sơ 13 tấn công
 │   ├── dataset_splitter.py # Chuyển đổi CSV -> Parquet & chia tập theo thời gian (Temporal Split)
+│   ├── flow_features.py    # Bộ trích xuất 8 đặc trưng cửa sổ luồng nhân quả O(1) (CausalFlowExtractor)
 │   ├── feature_pipeline.py # Chuẩn hóa đặc trưng đa kiểu & tương thích khung Ethernet/802.11
+│   ├── training_core.py    # Nền tảng nạp dữ liệu, cân bằng trọng số & tinh chỉnh ngưỡng chung cho 3 mô hình
 │   ├── predictor.py        # Bộ nạp và suy luận thống nhất cho LightGBM, Random Forest, MLP
-│   ├── wireless_context.py # Bộ phân tích ngữ cảnh giao thức có trạng thái trên PCAP / Live
-│   ├── tracer.py           # Quy kết nguồn gốc tấn công & gom cụm sự cố theo cửa sổ thời gian
+│   ├── wireless_context.py # Bộ kiểm chứng ngữ cảnh trạng thái tầng Liên kết IEEE 802.11 trên PCAP / Live
+│   ├── tracer.py           # Quy kết nguồn gốc tấn công, gom cụm chiến dịch & khử trùng lặp cảnh báo trực tiếp
 │   ├── oui.py              # Tra cứu hãng phần cứng IEEE OUI & ước lượng khoảng cách RSSI
-│   ├── compare.py          # Tổng hợp bảng số liệu & biểu đồ đối sánh 3 mô hình
+│   ├── compare.py          # Tổng hợp bảng số liệu, đối chiếu Thế hệ 1 vs Thế hệ 2 & biểu đồ đối sánh 3 mô hình
 │   ├── sample_captures/    # Tệp mẫu .cap / .pcap & bảng airodump-ng .csv phục vụ kiểm thử nhanh
-│   └── test_sample.csv     # Tập mẫu chuẩn 700 khung tin cân bằng (50 khung x 14 lớp)
+│   └── test_sample.csv     # Tập mẫu chuẩn các phân đoạn liên tục phục vụ kiểm thử nhanh
 ├── tools/
 │   ├── wids_cli.py         # Giao diện dòng lệnh hợp nhất (detect, live, airmon, attacks, benchmark)
-│   └── sniffer.py          # Tầng trích xuất tshark (hỗ trợ WPA2 decryption) & quản lý Monitor Mode
+│   ├── sniffer.py          # Tầng trích xuất tshark (hỗ trợ WPA2 decryption) & quản lý Monitor Mode
+│   └── train_all_models.py # Trình điều phối huấn luyện đồng bộ cả 3 mô hình trong 1 lượt đọc Parquet trên Kaggle CPU
 ├── comparison/             # Bảng CSV và biểu đồ PNG đối sánh hiệu năng 3 mô hình
 ├── evidence/               # Dữ liệu kiểm chứng thực nghiệm và kết quả chạy CLI
 └── tests/                  # Bộ tạo gói tin kiểm thử 13 kịch bản & kiểm thử tự động pytest
@@ -101,11 +104,18 @@ sudo wids airmon --start wlan0 -c 6
 # Giám sát trực tiếp các tấn công L2 (Deauth, Disas, (Re)Assoc, RogueAP, Evil_Twin, Krack)
 sudo .venv/bin/wids live -i wlan0mon -c 6 --trusted-ap "0c:9d:92:54:fe:34=Corp-WPA2-Lab"
 
-# Giám sát kết hợp giải mã WPA2 trực tiếp trên không trung cho cả tấn công L2 và L3–L7
-sudo .venv/bin/wids live -i wlan0mon -c 6 --wpa-key "MatKhauWiFi:Corp-WPA2-Lab" -o evidence/cli_runs/live_alerts.json
+# Giám sát kết hợp giải mã WPA2 trực tiếp trên không trung và hợp nhất cảnh báo định kỳ mỗi 10s
+sudo .venv/bin/wids live -i wlan0mon -c 6 --wpa-key "MatKhauWiFi:Corp-WPA2-Lab" --alert-cooldown 10 -o evidence/cli_runs/live_alerts.json
 ```
 
-### 5.4. Chạy đối sánh toàn diện 3 mô hình & kiểm thử tự động
+### 5.4. Huấn luyện đồng bộ cả 3 mô hình trên Kaggle CPU (Generation-2 Causal Flow Pipeline)
+```bash
+# Đọc train/val/test.parquet 1 lần duy nhất, huấn luyện công bằng LightGBM + Random Forest + MLP
+# và đóng gói toàn bộ model.joblib + evidence + comparison vào /kaggle/working/wids_v2_outputs.zip
+python -u tools/train_all_models.py --data-dir /kaggle/input/awid3-parquet
+```
+
+### 5.5. Chạy đối sánh toàn diện 3 mô hình & kiểm thử tự động
 ```bash
 wids benchmark
 pytest -v

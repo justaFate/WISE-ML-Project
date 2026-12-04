@@ -128,7 +128,7 @@ def extract_pcap_rows(
         *_wpa_decryption_args(wpa_keys),
         "-T", "fields",
         "-E", "separator=\t",
-        "-E", "occurrence=f",
+        "-E", "occurrence=a",
     ]
     if display_filter:
         cmd.extend(["-Y", display_filter])
@@ -315,7 +315,7 @@ class WirelessSniffer:
             *_wpa_decryption_args(self.wpa_keys),
             "-T", "fields",
             "-E", "separator=\t",
-            "-E", "occurrence=f",
+            "-E", "occurrence=a",
         ]
         if self.display_filter:
             cmd.extend(["-Y", self.display_filter])

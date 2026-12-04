@@ -2,43 +2,43 @@
   "input_file": "shared/sample_captures/lab_multi_attacks-01.cap",
   "model": "lightgbm",
   "threshold": 0.55,
-  "gap_seconds": 2.0,
+  "gap_seconds": 30.0,
   "total_frames": 134,
-  "attack_frames": 93,
-  "incident_count": 13,
+  "attack_frames": 77,
+  "incident_count": 9,
   "ground_truth_metrics": null,
   "three_model_comparison": [
     {
       "model": "lightgbm",
       "attack_frames": 89,
-      "incidents": 10,
-      "mean_confidence": 0.778,
-      "latency_ms_per_packet": 0.5225
+      "incidents": 9,
+      "mean_confidence": 0.7767,
+      "latency_ms_per_packet": 0.4301
     },
     {
       "model": "random_forest",
       "attack_frames": 0,
       "incidents": 0,
-      "mean_confidence": 0.4066,
-      "latency_ms_per_packet": 0.3831
+      "mean_confidence": 0.4055,
+      "latency_ms_per_packet": 0.3943
     },
     {
       "model": "mlp",
-      "attack_frames": 77,
-      "incidents": 11,
-      "mean_confidence": 0.7984,
-      "latency_ms_per_packet": 0.1294
+      "attack_frames": 92,
+      "incidents": 10,
+      "mean_confidence": 0.8118,
+      "latency_ms_per_packet": 0.1065
     }
   ],
   "incidents": [
     {
-      "time_start": "2024-12-04T08:13:30.180+00:00",
+      "time_start": "2024-12-04T08:13:30.140+00:00",
       "time_end": "2024-12-04T08:13:30.380+00:00",
-      "duration_seconds": 0.2,
+      "duration_seconds": 0.24,
       "attack": "Deauth",
       "severity": "MEDIUM",
-      "frames": 11,
-      "confidence": 0.9211,
+      "frames": 13,
+      "confidence": 0.921,
       "confidence_max": 0.9228,
       "source": {
         "column": "wlan.ta",
@@ -67,12 +67,12 @@
       "incident_id": "INC-0001"
     },
     {
-      "time_start": "2024-12-04T08:13:38.270+00:00",
+      "time_start": "2024-12-04T08:13:38.210+00:00",
       "time_end": "2024-12-04T08:13:38.450+00:00",
-      "duration_seconds": 0.18,
+      "duration_seconds": 0.24,
       "attack": "Disas",
       "severity": "MEDIUM",
-      "frames": 7,
+      "frames": 9,
       "confidence": 0.92,
       "confidence_max": 0.92,
       "source": {
@@ -137,12 +137,12 @@
       "incident_id": "INC-0003"
     },
     {
-      "time_start": "2024-12-04T08:13:46.270+00:00",
+      "time_start": "2024-12-04T08:13:46.210+00:00",
       "time_end": "2024-12-04T08:13:46.420+00:00",
-      "duration_seconds": 0.15,
+      "duration_seconds": 0.21,
       "attack": "(Re)Assoc",
       "severity": "MEDIUM",
-      "frames": 6,
+      "frames": 8,
       "confidence": 0.92,
       "confidence_max": 0.92,
       "source": {
@@ -277,76 +277,6 @@
       "incident_id": "INC-0007"
     },
     {
-      "time_start": "2024-12-04T08:14:18.000+00:00",
-      "time_end": "2024-12-04T08:14:18.600+00:00",
-      "duration_seconds": 0.6,
-      "attack": "Website_spoofing",
-      "severity": "HIGH",
-      "frames": 7,
-      "confidence": 0.9093,
-      "confidence_max": 0.92,
-      "source": {
-        "column": "arp.src.proto_ipv4",
-        "value": "192.168.1.1",
-        "share": 1.0,
-        "mac": "00:c0:ca:a8:26:3e",
-        "vendor": "Alfa Network Inc.",
-        "port": null
-      },
-      "target": {
-        "column": "arp.dst.proto_ipv4",
-        "value": "192.168.1.50",
-        "mac": "24:f5:a2:ea:86:c3",
-        "vendor": "Belkin International Inc.",
-        "port": null
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": "Corp-WPA2-Lab",
-      "channel": 6,
-      "signal_strength_dbm_median": -40.0,
-      "signal_strength_dbm_std": 4.2,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": false,
-      "attribution_note": "Xung đột ARP cho IP 192.168.1.1: nhiều MAC ['00:c0:ca:a8:26:3e', '0c:9d:92:54:fe:34'].",
-      "incident_id": "INC-0008"
-    },
-    {
-      "time_start": "2024-12-04T08:14:26.000+00:00",
-      "time_end": "2024-12-04T08:14:26.250+00:00",
-      "duration_seconds": 0.25,
-      "attack": "SQL_Injection",
-      "severity": "HIGH",
-      "frames": 6,
-      "confidence": 0.94,
-      "confidence_max": 0.94,
-      "source": {
-        "column": "ip.src",
-        "value": "192.168.1.77",
-        "share": 1.0,
-        "mac": "00:c0:ca:a8:26:3e",
-        "vendor": "Alfa Network Inc.",
-        "port": 49200
-      },
-      "target": {
-        "column": "ip.dst",
-        "value": "192.168.1.10",
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
-        "port": 80
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": "Corp-WPA2-Lab",
-      "channel": 6,
-      "signal_strength_dbm_median": -44.0,
-      "signal_strength_dbm_std": 0.0,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": false,
-      "attribution_note": "Mẫu SQL Injection trong HTTP URI: /items.php?id=1'%20UNION%20SELECT%20username,password%20FROM%20users--",
-      "incident_id": "INC-0009"
-    },
-    {
       "time_start": "2024-12-04T08:14:34.000+00:00",
       "time_end": "2024-12-04T08:14:34.280+00:00",
       "duration_seconds": 0.28,
@@ -379,52 +309,17 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0010"
-    },
-    {
-      "time_start": "2024-12-04T08:14:42.120+00:00",
-      "time_end": "2024-12-04T08:14:42.280+00:00",
-      "duration_seconds": 0.16,
-      "attack": "SSH",
-      "severity": "HIGH",
-      "frames": 5,
-      "confidence": 0.91,
-      "confidence_max": 0.91,
-      "source": {
-        "column": "ip.src",
-        "value": "192.168.2.120",
-        "share": 1.0,
-        "mac": "00:0c:29:cf:08:aa",
-        "vendor": "VMware, Inc.",
-        "port": 22
-      },
-      "target": {
-        "column": "ip.dst",
-        "value": "192.168.2.50",
-        "mac": "24:f5:a2:ea:86:c3",
-        "vendor": "Belkin International Inc.",
-        "port": 46961
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": "Corp-WPA2-Lab",
-      "channel": 6,
-      "signal_strength_dbm_median": -35.0,
-      "signal_strength_dbm_std": 0.0,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": false,
-      "attribution_note": "Phát hiện dò quét mật khẩu SSH tần suất cao (4 phiên TCP liên tiếp).",
-      "incident_id": "INC-0011"
+      "incident_id": "INC-0008"
     },
     {
       "time_start": "2024-12-04T08:14:50.000+00:00",
       "time_end": "2024-12-04T08:14:50.280+00:00",
       "duration_seconds": 0.28,
-      "attack": "Botnet",
+      "attack": "SQL_Injection",
       "severity": "HIGH",
       "frames": 8,
-      "confidence": 0.92,
-      "confidence_max": 0.92,
+      "confidence": 0.8589,
+      "confidence_max": 0.8901,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
@@ -448,43 +343,8 @@
       "signal_strength_dbm_std": 0.0,
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
-      "attribution_note": "Phát hiện luồng điều khiển C2 HTTP đáng ngờ tới đường dẫn '/gate.php'.",
-      "incident_id": "INC-0012"
-    },
-    {
-      "time_start": "2024-12-04T08:14:58.000+00:00",
-      "time_end": "2024-12-04T08:14:58.280+00:00",
-      "duration_seconds": 0.28,
-      "attack": "Malware",
-      "severity": "CRITICAL",
-      "frames": 6,
-      "confidence": 0.8531,
-      "confidence_max": 0.91,
-      "source": {
-        "column": "ip.src",
-        "value": "192.168.2.130",
-        "share": 1.0,
-        "mac": "00:0c:29:cf:08:aa",
-        "vendor": "VMware, Inc.",
-        "port": 445
-      },
-      "target": {
-        "column": "ip.dst",
-        "value": "192.168.2.50",
-        "mac": "24:f5:a2:ea:86:c3",
-        "vendor": "Belkin International Inc.",
-        "port": 62353
-      },
-      "bssid": "0c:9d:92:54:fe:34",
-      "bssid_vendor": "ASUSTek Computer Inc.",
-      "ssid": "Corp-WPA2-Lab",
-      "channel": 6,
-      "signal_strength_dbm_median": -34.0,
-      "signal_strength_dbm_std": 0.0,
-      "estimated_proximity": "Rất gần (< 3m)",
-      "impersonation": false,
-      "attribution_note": "Phát hiện truyền tải payload khối lượng lớn qua giao thức SMB (192.168.2.130 -> 192.168.2.50:445).",
-      "incident_id": "INC-0013"
+      "attribution_note": null,
+      "incident_id": "INC-0009"
     }
   ]
 }

@@ -56,11 +56,49 @@ def generate_model_comparison(root_dir: Path = PROJECT_ROOT, out_dir: Path | Non
         _plot_per_attack_f1_chart(per_class_df, out / "f1_per_attack_chart.png")
 
     ablation_df = _build_feature_decoding_ablation(root_dir, out)
+    flow_ablation_df = _build_flow_window_ablation(root_dir, out)
     return {
         "summary": summary_df,
         "per_class_f1": per_class_df,
         "ablation": ablation_df,
+        "flow_ablation": flow_ablation_df,
     }
+
+
+def _build_flow_window_ablation(root_dir: Path, out_dir: Path) -> pd.DataFrame:
+    base_dir = root_dir / "evidence" / "frame_only_baseline"
+    if not base_dir.is_dir():
+        return pd.DataFrame()
+    rows = []
+    for m_key in MODEL_ORDER:
+        m1_p = base_dir / f"{m_key}_metrics.json"
+        r1_p = base_dir / f"{m_key}_per_class_report.csv"
+        m2_p = root_dir / "models" / m_key / "evidence" / "metrics.json"
+        r2_p = root_dir / "models" / m_key / "evidence" / "per_class_report.csv"
+        if not (m1_p.is_file() and r1_p.is_file() and m2_p.is_file() and r2_p.is_file()):
+            continue
+        m1 = json.loads(m1_p.read_text(encoding="utf-8"))
+        m2 = json.loads(m2_p.read_text(encoding="utf-8"))
+        r1 = pd.read_csv(r1_p, index_col="class")
+        r2 = pd.read_csv(r2_p, index_col="class")
+        rows.append({
+            "model": m2.get("model", m_key),
+            "frame_only_macro_f1": round(float(m1["macro_f1"]), 4),
+            "flow_window_macro_f1": round(float(m2["macro_f1"]), 4),
+            "delta_macro_f1": round(float(m2["macro_f1"]) - float(m1["macro_f1"]), 4),
+            "frame_only_malware_f1": round(float(r1.loc["Malware", "f1-score"]), 4),
+            "flow_window_malware_f1": round(float(r2.loc["Malware", "f1-score"]), 4),
+            "frame_only_rogueap_f1": round(float(r1.loc["RogueAP", "f1-score"]), 4),
+            "flow_window_rogueap_f1": round(float(r2.loc["RogueAP", "f1-score"]), 4),
+            "frame_only_sqli_f1": round(float(r1.loc["SQL_Injection", "f1-score"]), 4),
+            "flow_window_sqli_f1": round(float(r2.loc["SQL_Injection", "f1-score"]), 4),
+            "frame_only_reassoc_f1": round(float(r1.loc["(Re)Assoc", "f1-score"]), 4),
+            "flow_window_reassoc_f1": round(float(r2.loc["(Re)Assoc", "f1-score"]), 4),
+        })
+    df = pd.DataFrame(rows)
+    if not df.empty:
+        df.to_csv(out_dir / "flow_window_ablation.csv", index=False)
+    return df
 
 
 def _build_feature_decoding_ablation(root_dir: Path, out_dir: Path) -> pd.DataFrame:

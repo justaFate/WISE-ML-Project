@@ -201,6 +201,9 @@ def _compare_three_models_on_rows(
     is_pcap: bool,
     threshold: float,
     gap_seconds: float,
+    min_frames: int = 1,
+    use_context: bool = False,
+    trusted_aps: list[str] | None = None,
 ) -> list[dict]:
     from sklearn.metrics import accuracy_score, f1_score
 
@@ -229,23 +232,34 @@ def _compare_three_models_on_rows(
     comparison_records = []
     for m_name in SUPPORTED_MODELS:
         pred_engine = load_predictor(m_name, root_dir=PROJECT_ROOT)
+        ctx_insp = WirelessContextInspector(trusted_aps=trusted_aps) if use_context else None
         t0 = time.perf_counter()
-        p_idx, p_conf, _ = pred_engine.predict_rows(raw_rows, live_or_pcap=is_pcap, context_inspector=None)
+        p_idx, p_conf, p_notes = pred_engine.predict_rows(raw_rows, live_or_pcap=is_pcap, context_inspector=ctx_insp)
         lat = (time.perf_counter() - t0) * 1000.0 / max(len(raw_rows), 1)
-        incs = build_incidents_from_predictions(raw_rows, p_idx, p_conf, minimum_confidence=threshold, gap_seconds=gap_seconds)
-        atk_cnt = int(np.sum((p_idx != NORMAL_INDEX) & (p_conf >= threshold)))
+        incs = build_incidents_from_predictions(
+            raw_rows,
+            p_idx,
+            p_conf,
+            minimum_confidence=threshold,
+            gap_seconds=gap_seconds,
+            min_frames=min_frames,
+            context_notes=p_notes,
+        )
+        atk_mask = (p_idx != NORMAL_INDEX) & (p_conf >= threshold)
+        atk_cnt = int(np.sum(atk_mask))
+        mean_c = float(np.mean(p_conf[atk_mask])) if atk_cnt > 0 else float(np.mean(p_conf))
         rec = {
             "model": m_name,
             "attack_frames": atk_cnt,
             "incidents": len(incs),
-            "mean_confidence": round(float(np.mean(p_conf)), 4),
+            "mean_confidence": round(mean_c, 4),
             "latency_ms_per_packet": round(lat, 4),
         }
         row_cells = [
             f"{m_name.upper()} {'(Default)' if m_name == DEFAULT_MODEL else ''}".strip(),
             f"{atk_cnt:,}",
             f"{len(incs)}",
-            f"{np.mean(p_conf) * 100:.1f}%",
+            f"{mean_c * 100:.1f}%",
             f"{lat:.4f}",
         ]
         if has_gt and y_true is not None:
@@ -332,9 +346,18 @@ def cmd_detect(args: argparse.Namespace) -> int:
         console.print("[yellow][!] Không có khung tin nào trong tệp đầu vào.[/yellow]")
         return 0
 
+    effective_min_frames = args.min_frames if args.min_frames is not None else (2 if len(raw_rows) >= 100 else 1)
     model_comparison = None
     if args.compare_models:
-        model_comparison = _compare_three_models_on_rows(raw_rows, is_pcap, args.threshold, args.gap_seconds)
+        model_comparison = _compare_three_models_on_rows(
+            raw_rows,
+            is_pcap,
+            args.threshold,
+            args.gap_seconds,
+            min_frames=effective_min_frames,
+            use_context=(is_pcap and not args.no_context),
+            trusted_aps=args.trusted_ap,
+        )
 
     t_pred = time.perf_counter()
     pred_indices, confidences, context_notes = predictor.predict_rows(
@@ -342,7 +365,6 @@ def cmd_detect(args: argparse.Namespace) -> int:
     )
     pred_sec = time.perf_counter() - t_pred
 
-    effective_min_frames = args.min_frames if args.min_frames is not None else (2 if len(raw_rows) >= 100 else 1)
     incidents = build_incidents_from_predictions(
         raw_rows,
         pred_indices,
@@ -619,12 +641,17 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
         console.print("\n[bold]2. Bảng đối chứng giải mã đặc trưng (Numeric-only vs Typed Hex/Categorical):[/bold]")
         console.print(tables["ablation"].to_string(index=False))
 
+    if not tables.get("flow_ablation", tables["ablation"]).empty and "flow_ablation" in tables and not tables["flow_ablation"].empty:
+        console.print("\n[bold]3. Bảng đối chứng Thế hệ 1 (Frame-only) vs Thế hệ 2 (Causal Flow-Window):[/bold]")
+        console.print(tables["flow_ablation"].to_string(index=False))
+
     sample_path = Path(args.sample)
     if sample_path.is_file():
         sample_df, drift_df = benchmark_models_on_sample(sample_path, out_dir=out_dir, root_dir=PROJECT_ROOT)
-        console.print("\n[bold]3. Thực nghiệm trên tập mẫu cân bằng 14 lớp (700 khung tin):[/bold]")
+        n_samp = int(sample_df["samples"].iloc[0]) if not sample_df.empty else 0
+        console.print(f"\n[bold]4. Thực nghiệm trên tập mẫu cân bằng 14 lớp ({n_samp:,} khung tin):[/bold]")
         console.print(sample_df.to_string(index=False))
-        console.print("\n[bold]4. Độ bền vững khi khử đồng hồ phiên đo (Khả năng tổng quát hóa sang PCAP / Live):[/bold]")
+        console.print("\n[bold]5. Độ bền vững khi khử đồng hồ phiên đo (Khả năng tổng quát hóa sang PCAP / Live):[/bold]")
         console.print(drift_df.to_string(index=False))
 
     console.print(f"\n[bold green][✓] Đã xuất toàn bộ bảng CSV và biểu đồ PNG tại:[/bold green] {out_dir}")

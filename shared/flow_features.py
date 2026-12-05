@@ -151,7 +151,9 @@ class CausalFlowExtractor:
             ts = _safe_float(row.get("frame.time_epoch"), default=-1.0)
             if ts < 0.0:
                 fallback_t += 0.01
-                ts = fallback_t
+                ts = math.floor(fallback_t)
+            else:
+                ts = math.floor(ts)
             flen = _safe_float(row.get("frame.len"), default=60.0)
             fc_type = _clean_str(row.get("wlan.fc.type"))
             src = (

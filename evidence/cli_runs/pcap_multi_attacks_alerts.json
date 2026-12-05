@@ -3,31 +3,31 @@
   "model": "lightgbm",
   "threshold": 0.55,
   "gap_seconds": 30.0,
-  "total_frames": 134,
-  "attack_frames": 77,
-  "incident_count": 9,
+  "total_frames": 574,
+  "attack_frames": 200,
+  "incident_count": 14,
   "ground_truth_metrics": null,
   "three_model_comparison": [
     {
       "model": "lightgbm",
-      "attack_frames": 89,
-      "incidents": 9,
-      "mean_confidence": 0.7767,
-      "latency_ms_per_packet": 0.4301
+      "attack_frames": 200,
+      "incidents": 14,
+      "mean_confidence": 0.7952,
+      "latency_ms_per_packet": 0.3125
     },
     {
       "model": "random_forest",
-      "attack_frames": 0,
-      "incidents": 0,
-      "mean_confidence": 0.4055,
-      "latency_ms_per_packet": 0.3943
+      "attack_frames": 67,
+      "incidents": 9,
+      "mean_confidence": 0.846,
+      "latency_ms_per_packet": 0.3228
     },
     {
       "model": "mlp",
-      "attack_frames": 92,
-      "incidents": 10,
-      "mean_confidence": 0.8118,
-      "latency_ms_per_packet": 0.1065
+      "attack_frames": 414,
+      "incidents": 12,
+      "mean_confidence": 0.9552,
+      "latency_ms_per_packet": 0.3523
     }
   ],
   "incidents": [
@@ -38,8 +38,8 @@
       "attack": "Deauth",
       "severity": "MEDIUM",
       "frames": 13,
-      "confidence": 0.921,
-      "confidence_max": 0.9228,
+      "confidence": 0.92,
+      "confidence_max": 0.92,
       "source": {
         "column": "wlan.ta",
         "value": "0c:9d:92:54:fe:34",
@@ -137,6 +137,41 @@
       "incident_id": "INC-0003"
     },
     {
+      "time_start": "2024-12-04T08:13:46.000+00:00",
+      "time_end": "2024-12-04T08:14:10.250+00:00",
+      "duration_seconds": 24.25,
+      "attack": "Krack",
+      "severity": "CRITICAL",
+      "frames": 11,
+      "confidence": 0.8002,
+      "confidence_max": 0.93,
+      "source": {
+        "column": "wlan.sa",
+        "value": "00:c0:ca:a8:26:3e",
+        "share": 0.636,
+        "mac": "00:c0:ca:a8:26:3e",
+        "vendor": "Alfa Network Inc.",
+        "port": null
+      },
+      "target": {
+        "column": "wlan.da",
+        "value": "0c:9d:92:54:fe:34",
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": null
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": "Corp-WPA2-Lab",
+      "channel": 6,
+      "signal_strength_dbm_median": -43.0,
+      "signal_strength_dbm_std": 2.41,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": "Khung EAPOL M3/RC7 từ 0c:9d:92:54:fe:34 bị phát lại 3 lần (Key Reinstallation).",
+      "incident_id": "INC-0004"
+    },
+    {
       "time_start": "2024-12-04T08:13:46.210+00:00",
       "time_end": "2024-12-04T08:13:46.420+00:00",
       "duration_seconds": 0.21,
@@ -169,7 +204,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0004"
+      "incident_id": "INC-0005"
     },
     {
       "time_start": "2024-12-04T08:13:54.000+00:00",
@@ -204,7 +239,7 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": true,
       "attribution_note": "BSSID lạ 24:0a:c4:99:11:22 phát trùng SSID tin cậy 'Corp-WPA2-Lab'.",
-      "incident_id": "INC-0005"
+      "incident_id": "INC-0006"
     },
     {
       "time_start": "2024-12-04T08:14:02.000+00:00",
@@ -239,28 +274,28 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": true,
       "attribution_note": "Access Point 50:3e:aa:bb:cc:dd không nằm trong danh sách AP tin cậy.",
-      "incident_id": "INC-0006"
+      "incident_id": "INC-0007"
     },
     {
-      "time_start": "2024-12-04T08:14:10.100+00:00",
-      "time_end": "2024-12-04T08:14:10.250+00:00",
-      "duration_seconds": 0.15,
-      "attack": "Krack",
-      "severity": "CRITICAL",
-      "frames": 4,
-      "confidence": 0.93,
-      "confidence_max": 0.93,
+      "time_start": "2024-12-04T08:14:18.201+00:00",
+      "time_end": "2024-12-04T08:14:18.227+00:00",
+      "duration_seconds": 0.026,
+      "attack": "Website_spoofing",
+      "severity": "HIGH",
+      "frames": 27,
+      "confidence": 0.7855,
+      "confidence_max": 0.8518,
       "source": {
-        "column": "wlan.sa",
-        "value": "0c:9d:92:54:fe:34",
+        "column": "arp.src.proto_ipv4",
+        "value": "192.168.1.1",
         "share": 1.0,
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
+        "mac": "00:c0:ca:a8:26:3e",
+        "vendor": "Alfa Network Inc.",
         "port": null
       },
       "target": {
-        "column": "wlan.da",
-        "value": "24:f5:a2:ea:86:c3",
+        "column": "arp.dst.proto_ipv4",
+        "value": "192.168.1.50",
         "mac": "24:f5:a2:ea:86:c3",
         "vendor": "Belkin International Inc.",
         "port": null
@@ -269,29 +304,99 @@
       "bssid_vendor": "ASUSTek Computer Inc.",
       "ssid": "Corp-WPA2-Lab",
       "channel": 6,
-      "signal_strength_dbm_median": -48.0,
+      "signal_strength_dbm_median": -40.0,
       "signal_strength_dbm_std": 0.0,
-      "estimated_proximity": "Gần (3 - 10m)",
+      "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
-      "attribution_note": "Khung EAPOL M3/RC7 từ 0c:9d:92:54:fe:34 bị phát lại 3 lần (Key Reinstallation).",
-      "incident_id": "INC-0007"
+      "attribution_note": null,
+      "incident_id": "INC-0008"
     },
     {
-      "time_start": "2024-12-04T08:14:34.000+00:00",
-      "time_end": "2024-12-04T08:14:34.280+00:00",
-      "duration_seconds": 0.28,
-      "attack": "SSDP",
+      "time_start": "2024-12-04T08:14:26.003+00:00",
+      "time_end": "2024-12-04T08:14:26.035+00:00",
+      "duration_seconds": 0.032,
+      "attack": "SQL_Injection",
       "severity": "HIGH",
-      "frames": 15,
-      "confidence": 0.9708,
-      "confidence_max": 0.9753,
+      "frames": 17,
+      "confidence": 0.849,
+      "confidence_max": 0.8827,
       "source": {
         "column": "ip.src",
-        "value": "192.168.1.77",
+        "value": "198.51.100.10",
+        "share": 1.0,
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": 443
+      },
+      "target": {
+        "column": "ip.dst",
+        "value": "192.168.2.50",
+        "mac": "00:c0:ca:a8:26:3e",
+        "vendor": "Alfa Network Inc.",
+        "port": 34652
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": "Corp-WPA2-Lab",
+      "channel": 6,
+      "signal_strength_dbm_median": -44.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0009"
+    },
+    {
+      "time_start": "2024-12-04T08:14:26.004+00:00",
+      "time_end": "2024-12-04T08:14:26.034+00:00",
+      "duration_seconds": 0.03,
+      "attack": "SQL_Injection",
+      "severity": "HIGH",
+      "frames": 16,
+      "confidence": 0.6863,
+      "confidence_max": 0.7327,
+      "source": {
+        "column": "ip.src",
+        "value": "192.168.2.50",
         "share": 1.0,
         "mac": "00:c0:ca:a8:26:3e",
         "vendor": "Alfa Network Inc.",
-        "port": 54123
+        "port": 34652
+      },
+      "target": {
+        "column": "ip.dst",
+        "value": "198.51.100.10",
+        "mac": "0c:9d:92:54:fe:34",
+        "vendor": "ASUSTek Computer Inc.",
+        "port": 443
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": "Corp-WPA2-Lab",
+      "channel": 6,
+      "signal_strength_dbm_median": -44.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0010"
+    },
+    {
+      "time_start": "2024-12-04T08:14:34.001+00:00",
+      "time_end": "2024-12-04T08:14:34.022+00:00",
+      "duration_seconds": 0.021,
+      "attack": "SSDP",
+      "severity": "HIGH",
+      "frames": 43,
+      "confidence": 0.8355,
+      "confidence_max": 0.8991,
+      "source": {
+        "column": "ip.src",
+        "value": "20.50.64.3",
+        "share": 1.0,
+        "mac": "00:c0:ca:a8:26:3e",
+        "vendor": "Alfa Network Inc.",
+        "port": 42916
       },
       "target": {
         "column": "ip.dst",
@@ -309,31 +414,66 @@
       "estimated_proximity": "Gần (3 - 10m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0008"
+      "incident_id": "INC-0011"
     },
     {
-      "time_start": "2024-12-04T08:14:50.000+00:00",
-      "time_end": "2024-12-04T08:14:50.280+00:00",
-      "duration_seconds": 0.28,
-      "attack": "SQL_Injection",
+      "time_start": "2024-12-04T08:14:42.023+00:00",
+      "time_end": "2024-12-04T08:14:42.028+00:00",
+      "duration_seconds": 0.005,
+      "attack": "SSH",
+      "severity": "HIGH",
+      "frames": 6,
+      "confidence": 0.6396,
+      "confidence_max": 0.6519,
+      "source": {
+        "column": "ip.src",
+        "value": "192.168.2.50",
+        "share": 1.0,
+        "mac": "00:c0:ca:a8:26:3e",
+        "vendor": "Alfa Network Inc.",
+        "port": 46948
+      },
+      "target": {
+        "column": "ip.dst",
+        "value": "192.168.2.120",
+        "mac": "00:0c:29:cf:08:aa",
+        "vendor": "VMware, Inc.",
+        "port": 22
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": "Corp-WPA2-Lab",
+      "channel": 6,
+      "signal_strength_dbm_median": -35.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0012"
+    },
+    {
+      "time_start": "2024-12-04T08:14:50.001+00:00",
+      "time_end": "2024-12-04T08:14:50.008+00:00",
+      "duration_seconds": 0.007,
+      "attack": "Botnet",
       "severity": "HIGH",
       "frames": 8,
-      "confidence": 0.8589,
-      "confidence_max": 0.8901,
+      "confidence": 0.6413,
+      "confidence_max": 0.754,
       "source": {
         "column": "ip.src",
         "value": "192.168.2.248",
         "share": 1.0,
         "mac": "04:ed:33:e0:24:82",
         "vendor": "Intel Corporate",
-        "port": 54117
+        "port": 8080
       },
       "target": {
         "column": "ip.dst",
-        "value": "198.51.100.42",
-        "mac": "0c:9d:92:54:fe:34",
-        "vendor": "ASUSTek Computer Inc.",
-        "port": 8080
+        "value": "192.168.2.42",
+        "mac": "24:f5:a2:ea:86:c3",
+        "vendor": "Belkin International Inc.",
+        "port": 63655
       },
       "bssid": "0c:9d:92:54:fe:34",
       "bssid_vendor": "ASUSTek Computer Inc.",
@@ -344,7 +484,42 @@
       "estimated_proximity": "Rất gần (< 3m)",
       "impersonation": false,
       "attribution_note": null,
-      "incident_id": "INC-0009"
+      "incident_id": "INC-0013"
+    },
+    {
+      "time_start": "2024-12-04T08:14:58.012+00:00",
+      "time_end": "2024-12-04T08:14:58.031+00:00",
+      "duration_seconds": 0.018,
+      "attack": "Malware",
+      "severity": "CRITICAL",
+      "frames": 24,
+      "confidence": 0.5969,
+      "confidence_max": 0.6291,
+      "source": {
+        "column": "ip.src",
+        "value": "192.168.2.73",
+        "share": 1.0,
+        "mac": "24:f5:a2:ea:86:c3",
+        "vendor": "Belkin International Inc.",
+        "port": 59563
+      },
+      "target": {
+        "column": "ip.dst",
+        "value": "192.168.2.130",
+        "mac": "00:0c:29:cf:08:aa",
+        "vendor": "VMware, Inc.",
+        "port": 445
+      },
+      "bssid": "0c:9d:92:54:fe:34",
+      "bssid_vendor": "ASUSTek Computer Inc.",
+      "ssid": "Corp-WPA2-Lab",
+      "channel": 6,
+      "signal_strength_dbm_median": -34.0,
+      "signal_strength_dbm_std": 0.0,
+      "estimated_proximity": "Rất gần (< 3m)",
+      "impersonation": false,
+      "attribution_note": null,
+      "incident_id": "INC-0014"
     }
   ]
 }

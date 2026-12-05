@@ -1,4 +1,4 @@
 model,frame_only_macro_f1,flow_window_macro_f1,delta_macro_f1,frame_only_malware_f1,flow_window_malware_f1,frame_only_rogueap_f1,flow_window_rogueap_f1,frame_only_sqli_f1,flow_window_sqli_f1,frame_only_reassoc_f1,flow_window_reassoc_f1
-LightGBM,0.8331,0.8331,0.0,0.3984,0.3984,0.4944,0.4944,0.6434,0.6434,0.7618,0.7618
-Random Forest,0.7826,0.7826,0.0,0.0753,0.0753,1.0,1.0,0.0101,0.0101,0.7924,0.7924
-MLP,0.8011,0.8011,0.0,0.4999,0.4999,0.9494,0.9494,0.5566,0.5566,0.7907,0.7907
+LightGBM,0.8331,0.803,-0.0301,0.3984,0.9807,0.4944,1.0,0.6434,0.5609,0.7618,0.7907
+Random Forest,0.7826,0.7665,-0.0161,0.0753,0.9729,1.0,0.6052,0.0101,0.5808,0.7924,0.7844
+MLP,0.8011,0.7526,-0.0485,0.4999,0.7412,0.9494,0.9633,0.5566,0.527,0.7907,0.731

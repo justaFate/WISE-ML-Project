@@ -20,13 +20,13 @@ Hệ thống tách luồng xử lý gói tin thành hai nhánh song song ngay t�
 
 ## 2. Hiệu năng đối sánh 3 mô hình trên tập Test AWID3 (`1,123,085` khung tin)
 
-Tập dữ liệu được chia theo trật tự thời gian nghiêm ngặt trên từng lớp (`70% Train / 15% Validation / 15% Test`):
+Tập dữ liệu được chia theo trật tự thời gian nghiêm ngặt trên từng lớp (`70% Train / 15% Validation / 15% Test`) trên cùng không gian **249 đặc trưng** (`241` đặc trưng giao thức chống rò rỉ MAC/RSSI/Clock + `8` đặc trưng cửa sổ luồng nhân quả `1s`):
 
-| Mô hình | Accuracy | Macro-F1 | Weighted-F1 | Thời gian Train | Độ trễ suy luận | Vai trò trong hệ thống |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **LightGBM** *(Mặc định)* | **97.85%** | **83.31%** | **97.49%** | 257.25s | 0.062 ms/gói | **Mô hình vận hành chính** — cân bằng tốt nhất trên 14 lớp và kháng trôi đồng hồ khi bắt gói thực tế |
-| **MLP** | 95.36% | 80.11% | 94.14% | 146.14s | **0.005 ms/gói** | Mô hình mạng nơ-ron đối chứng tốc độ suy luận cao |
-| **Random Forest** | 96.85% | 78.26% | 96.12% | 380.70s | 0.046 ms/gói | Mô hình cây tổ hợp Bagging cơ sở đối chứng |
+| Mô hình | Accuracy | Macro-F1 | Weighted-F1 | Độ lệch khi khử Clock | Thời gian Train | Độ trễ suy luận | Vai trò trong hệ thống |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **LightGBM** *(Mặc định)* | **96.33%** | **80.30%** | **96.24%** | **0.00%** | **163.83s** | 0.040 ms/gói | **Mô hình vận hành chính** — dẫn đầu Macro-F1 (`RogueAP` 100%, `SSDP` 100%, `SSH` 99.89%, `Website_spoofing` 99.52%, `Deauth` 99.38%, `Botnet` 99.20%, `Malware` 98.07%) và phát hiện đủ **13/13** kịch bản trên `.cap` |
+| **Random Forest** | 96.17% | 76.65% | 96.10% | **0.00%** | 173.59s | 0.067 ms/gói | Mô hình cây tổ hợp Bagging đối chứng (`Malware` 97.29%, `SQL_Injection` 58.08%) |
+| **MLP** | 95.50% | 75.26% | 95.35% | -0.54% | 393.56s | **0.009 ms/gói** | Mô hình mạng nơ-ron đa tầng đối chứng tốc độ suy luận cao |
 
 ---
 

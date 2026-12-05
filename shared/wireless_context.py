@@ -22,7 +22,7 @@ class WirelessContextInspector:
 
     def __init__(
         self,
-        trusted_aps: list[str] | None = None,
+        trusted_aps: list[str] | dict[str, str] | None = None,
         flood_threshold: int = 8,
         flood_window_sec: float = 5.0,
         eapol_replay_threshold: int = 3,
@@ -33,7 +33,12 @@ class WirelessContextInspector:
 
         self.trusted_bssid_to_ssid: dict[str, str] = {}
         self.trusted_ssid_to_bssids: dict[str, set[str]] = defaultdict(set)
-        for entry in trusted_aps or []:
+        entries = (
+            [f"{k}={v}" for k, v in trusted_aps.items()]
+            if isinstance(trusted_aps, dict)
+            else list(trusted_aps or [])
+        )
+        for entry in entries:
             bssid_part, _, ssid_part = entry.partition("=")
             bssid = normalize_mac(bssid_part)
             if bssid:

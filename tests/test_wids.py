@@ -35,7 +35,7 @@ from shared.training_core import (
     save_model_bundle_and_evidence,
 )
 from shared.wireless_context import WirelessContextInspector
-from tests.pcap_factory import build_multi_attack_wireless_capture
+from tests.pcap_factory import build_ethernet_lan_pcap, build_multi_attack_wireless_capture
 from tools.wids_cli import main as wids_main
 
 
@@ -66,22 +66,25 @@ def test_feature_processor_with_flow_and_ie_tags():
 
     cols = ["wlan.tag", "wlan.tag.length", "wlan.fc.protected", *FLOW_FEATURE_COLUMNS]
     defaults = {c: 0.0 for c in cols}
-    cat_maps = {"wlan.tag": {"0,1,3,48,221": 7.0}}
+    cat_maps = {"wlan.tag": {"0-1-3-48-221": 7.0}}
     proc = LiveFeatureProcessor(cols, defaults, cat_maps)
 
     rows = [
         {"frame.time_epoch": "100.0", "frame.len": "120", "wlan.fc.type": "0", "wlan.ta": "0c:9d:92:54:fe:34",
          "wlan.ra": "ff:ff:ff:ff:ff:ff", "wlan.tag": "0,1,3,48,221", "wlan.tag.length": "13,8,1,20,24", "wlan.fc.protected": "False"},
-        {"frame.time_epoch": "100.1", "frame.len": "140", "wlan.fc.type": "0", "wlan.ta": "0c:9d:92:54:fe:34",
+        {"frame.time_epoch": "100.4", "frame.len": "140", "wlan.fc.type": "0", "wlan.ta": "0c:9d:92:54:fe:34",
+         "wlan.ra": "ff:ff:ff:ff:ff:ff", "wlan.tag": "0,1,3,48,221", "wlan.tag.length": "13,8,1,20,24", "wlan.fc.protected": "True"},
+        {"frame.time_epoch": "101.2", "frame.len": "140", "wlan.fc.type": "0", "wlan.ta": "0c:9d:92:54:fe:34",
          "wlan.ra": "ff:ff:ff:ff:ff:ff", "wlan.tag": "0,1,3,48,221", "wlan.tag.length": "13,8,1,20,24", "wlan.fc.protected": "True"},
     ]
     X = proc.transform_batch(rows, suppress_session_clocks=True)
-    assert X.shape == (2, len(cols))
+    assert X.shape == (3, len(cols))
     assert X[0, 0] == 7.0
     assert X[0, 1] == 66.0
     assert X[1, 2] == 1.0
-    assert X[1, 3] == pytest.approx(0.1, abs=1e-3)
-    assert X[1, 4] > 1.8
+    assert X[1, 3] == pytest.approx(0.0, abs=1e-3)
+    assert X[2, 3] == pytest.approx(1.0, abs=1e-3)
+    assert X[1, 4] == pytest.approx(2.0, abs=1e-3)
 
 
 def test_temporal_split_prevents_leakage():
@@ -214,6 +217,11 @@ def test_cli_detect_and_compare_three_models(tmp_path):
     assert rc == 0
     payload = json.loads(out_json.read_text(encoding="utf-8"))
     assert len(payload["three_model_comparison"]) == 3
-    detected_l2_l3 = {inc["attack"] for inc in payload["incidents"]}
-    for must_have in ("Deauth", "Disas", "(Re)Assoc", "Evil_Twin", "RogueAP", "Krack", "Kr00k", "SSDP"):
-        assert must_have in detected_l2_l3
+    detected_l2_l7 = {inc["attack"] for inc in payload["incidents"]}
+    assert detected_l2_l7 == set(LABELS[1:])
+
+    eth_pcap = build_ethernet_lan_pcap(tmp_path / "lan_sqli.pcap")
+    eth_json = tmp_path / "eth_alerts.json"
+    assert wids_main(["detect", str(eth_pcap), "-o", str(eth_json)]) == 0
+    eth_payload = json.loads(eth_json.read_text(encoding="utf-8"))
+    assert any(inc["attack"] == "SQL_Injection" for inc in eth_payload["incidents"])

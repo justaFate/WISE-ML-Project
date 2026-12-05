@@ -102,17 +102,28 @@ def _arp_reply_payload(sender_mac: str, sender_ip: str, target_mac: str, target_
         1, 0x0800, 6, 4, 2,
         _mac(sender_mac), _ip(sender_ip),
         _mac(target_mac), _ip(target_ip),
-    )
+    ) + (b"\x00" * 18)
+
+
+def _ones_complement_checksum(data: bytes) -> int:
+    if len(data) % 2 == 1:
+        data += b"\x00"
+    s = sum(struct.unpack(f"!{len(data) // 2}H", data))
+    while s >> 16:
+        s = (s & 0xFFFF) + (s >> 16)
+    return (~s) & 0xFFFF
 
 
 def _ipv4_udp(src_ip: str, dst_ip: str, sport: int, dport: int, payload: bytes, ttl: int = 254, ident: int = 0x1000) -> bytes:
     udp_len = 8 + len(payload)
-    ip_hdr = struct.pack(
-        "!BBHHHBBH4s4s",
-        0x45, 0, 20 + udp_len, ident & 0xFFFF, 0, ttl, 17, 0,
-        _ip(src_ip), _ip(dst_ip),
-    )
-    udp_hdr = struct.pack("!HHHH", sport, dport, udp_len, 0)
+    src_b, dst_b = _ip(src_ip), _ip(dst_ip)
+    ip_zero = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + udp_len, ident & 0xFFFF, 0, ttl, 17, 0, src_b, dst_b)
+    ip_csum = _ones_complement_checksum(ip_zero)
+    ip_hdr = ip_zero[:10] + struct.pack("!H", ip_csum) + ip_zero[12:]
+    udp_zero = struct.pack("!HHHH", sport, dport, udp_len, 0)
+    pseudo = struct.pack("!4s4sBBH", src_b, dst_b, 0, 17, udp_len)
+    udp_csum = _ones_complement_checksum(pseudo + udp_zero + payload) or 0xFFFF
+    udp_hdr = struct.pack("!HHHH", sport, dport, udp_len, udp_csum)
     return ip_hdr + udp_hdr + payload
 
 
@@ -127,12 +138,15 @@ def _ipv4_tcp(
     ttl: int = 64,
     flags: int = 0x18,
 ) -> bytes:
-    tcp_hdr = struct.pack("!HHIIBBHHH", sport, dport, seq_num & 0xFFFFFFFF, ack_num & 0xFFFFFFFF, (5 << 4), flags, 64240, 0, 0)
-    ip_hdr = struct.pack(
-        "!BBHHHBBH4s4s",
-        0x45, 0, 20 + len(tcp_hdr) + len(payload), 0x2200, 0, ttl, 6, 0,
-        _ip(src_ip), _ip(dst_ip),
-    )
+    src_b, dst_b = _ip(src_ip), _ip(dst_ip)
+    tcp_zero = struct.pack("!HHIIBBHHH", sport, dport, seq_num & 0xFFFFFFFF, ack_num & 0xFFFFFFFF, (5 << 4), flags, 64240, 0, 0)
+    tcp_len = len(tcp_zero) + len(payload)
+    pseudo = struct.pack("!4s4sBBH", src_b, dst_b, 0, 6, tcp_len)
+    tcp_csum = _ones_complement_checksum(pseudo + tcp_zero + payload)
+    tcp_hdr = tcp_zero[:16] + struct.pack("!H", tcp_csum) + tcp_zero[18:]
+    ip_zero = struct.pack("!BBHHHBBH4s4s", 0x45, 0, 20 + tcp_len, 0x2200, 0, ttl, 6, 0, src_b, dst_b)
+    ip_csum = _ones_complement_checksum(ip_zero)
+    ip_hdr = ip_zero[:10] + struct.pack("!H", ip_csum) + ip_zero[12:]
     return ip_hdr + tcp_hdr + payload
 
 
@@ -195,45 +209,53 @@ def build_multi_attack_wireless_capture(out_dir: str | Path) -> tuple[Path, Path
 
     legit_arp = _dot11_qos_llc(ap_bssid, victim_mac, ap_bssid, 0x0806, _arp_reply_payload(ap_bssid, "192.168.1.1", victim_mac, "192.168.1.50"), 600, from_ds=True)
     packets.append((t0 + 58.0, _radiotap(2437, -52) + legit_arp))
-    for i in range(6):
+    for i in range(28):
         spoof_arp = _dot11_qos_llc(alfa_mac, victim_mac, ap_bssid, 0x0806, _arp_reply_payload(alfa_mac, "192.168.1.1", victim_mac, "192.168.1.50"), 601 + i)
-        packets.append((t0 + 58.2 + i * 0.08, _radiotap(2437, -40) + spoof_arp))
+        packets.append((t0 + 58.2 + i * 0.001, _radiotap(2437, -40) + spoof_arp))
 
-    sqli_http = (
-        b"GET /items.php?id=1'%20UNION%20SELECT%20username,password%20FROM%20users-- HTTP/1.1\r\n"
-        b"Host: 192.168.1.10\r\nUser-Agent: sqlmap/1.8\r\n\r\n"
-    )
-    for i in range(6):
-        ip_pkt = _ipv4_tcp("192.168.1.77", "192.168.1.10", 49200 + i, 80, sqli_http, seq_num=1000 + i * 120, ttl=64)
-        f = _dot11_qos_llc(alfa_mac, ap_bssid, ap_bssid, 0x0800, ip_pkt, 700 + i)
-        packets.append((t0 + 66.0 + i * 0.05, _radiotap(2437, -44) + f))
+    sqli_req = b"GET /items.php?id=1%20UNION%20SELECT%201,2-- HTTP/1.1\r\nHost: 198.51.100.10\r\n\r\n"
+    sqli_resp = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + (b"A" * 1021)
+    for i in range(18):
+        req_ip = _ipv4_tcp("192.168.2.50", "198.51.100.10", 34652, 443, sqli_req, seq_num=500 + i * len(sqli_req), ack_num=10000 + i * len(sqli_resp), ttl=64, flags=0x18)
+        f_req = _dot11_qos_llc(alfa_mac, ap_bssid, ap_bssid, 0x0800, req_ip, 700 + i * 2, from_ds=False)
+        packets.append((t0 + 66.0 + i * 0.002, _radiotap(2437, -44) + f_req))
+        resp_ip = _ipv4_tcp("198.51.100.10", "192.168.2.50", 443, 34652, sqli_resp, seq_num=10000 + i * len(sqli_resp), ack_num=500 + (i + 1) * len(sqli_req), ttl=244, flags=0x18)
+        f_resp = _dot11_qos_llc(ap_bssid, alfa_mac, ap_bssid, 0x0800, resp_ip, 701 + i * 2, from_ds=True)
+        packets.append((t0 + 66.001 + i * 0.002, _radiotap(2437, -44) + f_resp))
 
     ssdp_payload = (
         b"M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\n"
-        b"MAN: \"ssdp:discover\"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n"
-    )
-    for i in range(15):
-        ip_pkt = _ipv4_udp("192.168.1.77", "239.255.255.250", 54123, 1900, ssdp_payload, ttl=254, ident=800 + i)
-        f = _dot11_qos_llc(alfa_mac, "01:00:5e:7f:ff:fa", ap_bssid, 0x0800, ip_pkt, 800 + i)
-        packets.append((t0 + 74.0 + i * 0.02, _radiotap(2437, -46) + f))
+        b"MAN: ssdp:discover\r\nMX: 2\r\nST: ssdp:all\r\n\r\n  "
+    )[:94]
+    for i in range(45):
+        ip_pkt = _ipv4_udp("20.50.64.3", "239.255.255.250", 42914 + (i % 3), 1900, ssdp_payload, ttl=255, ident=800 + i)
+        f = _dot11_qos_llc(alfa_mac, "01:00:5e:7f:ff:fa", ap_bssid, 0x0800, ip_pkt, 3215 + i)
+        packets.append((t0 + 74.0 + i * 0.0005, _radiotap(2437, -46) + f))
 
-    ssh_banner = b"SSH-2.0-OpenSSH_8.2p1 Ubuntu-4ubuntu0.5\r\n"
-    for i in range(8):
-        ip_pkt = _ipv4_tcp("192.168.2.120", "192.168.2.50", 22, 46958 + i, ssh_banner, seq_num=24 + i * 41, ack_num=1, ttl=64)
-        f = _dot11_qos_llc(vmware_mac, victim_mac, ap_bssid, 0x0800, ip_pkt, 900 + i, from_ds=True)
-        packets.append((t0 + 82.0 + i * 0.04, _radiotap(2437, -35) + f))
+    for i in range(30):
+        ip_pkt = _ipv4_tcp("192.168.2.50", "192.168.2.120", 46948, 22, b"\x00" * 8, seq_num=5000 + i * 8, ack_num=2000 + i * 32, ttl=64, flags=0x10)
+        f = _dot11_qos_llc(alfa_mac, vmware_mac, ap_bssid, 0x0800, ip_pkt, 900 + i, from_ds=False)
+        packets.append((t0 + 82.0 + i * 0.001, _radiotap(2437, -35) + f))
 
-    c2_beacon = b"POST /gate.php HTTP/1.1\r\nHost: 198.51.100.42:8080\r\nContent-Length: 16\r\n\r\nid=bot01&stat=ok"
-    for i in range(8):
-        ip_pkt = _ipv4_tcp("192.168.2.248", "198.51.100.42", 54117, 8080, c2_beacon, seq_num=604441 + i * 96, ack_num=1, ttl=128)
-        f = _dot11_qos_llc(bot_mac, ap_bssid, ap_bssid, 0x0800, ip_pkt, 950 + i, from_ds=False)
-        packets.append((t0 + 90.0 + i * 0.04, _radiotap(2437, -31) + f))
+    for i in range(30):
+        ip_pkt = _ipv4_tcp("192.168.2.248", "192.168.2.42", 8080, 63655, b"", seq_num=604441 + i * 96, ack_num=1200 + i * 40, ttl=64, flags=0x10)
+        f = _dot11_qos_llc(bot_mac, victim_mac, ap_bssid, 0x0800, ip_pkt, 950 + i, from_ds=False)
+        packets.append((t0 + 90.0 + i * 0.001, _radiotap(2437, -31) + f))
 
-    smb_payload = b"\x00\x00\x00\x54\xfeSMB@\x00" + (b"\x90" * 74)
-    for i in range(8):
-        ip_pkt = _ipv4_tcp("192.168.2.130", "192.168.2.50", 445, 62353, smb_payload, seq_num=18288823 + i * 1400, ack_num=42635, ttl=64)
-        f = _dot11_qos_llc(vmware_mac, victim_mac, ap_bssid, 0x0800, ip_pkt, 1000 + i, from_ds=True)
-        packets.append((t0 + 98.0 + i * 0.04, _radiotap(2437, -34) + f))
+    init_m1 = _ipv4_tcp("192.168.2.73", "192.168.2.130", 59563, 445, b"", seq_num=1550248451, ack_num=2660758180, ttl=128, flags=0x10)
+    packets.append((t0 + 97.99, _radiotap(2437, -34) + _dot11_qos_llc(victim_mac, vmware_mac, ap_bssid, 0x0800, init_m1, 1498, from_ds=False, duration=73)))
+    init_m2 = _ipv4_tcp("192.168.2.130", "192.168.2.73", 445, 59563, b"", seq_num=2660758180, ack_num=1550248451, ttl=64, flags=0x10)
+    packets.append((t0 + 97.995, _radiotap(2437, -34) + _dot11_qos_llc(vmware_mac, victim_mac, ap_bssid, 0x0800, init_m2, 1499, from_ds=True, duration=48)))
+    smb2_hdr = b"\x00\x00\x05\xaa\xfeSMB\x40\x00\x01\x00\x00\x00\x00\x00\x09\x00\x01\x00\x00\x00\x00\x00\x00\x00" + (b"\x00" * 44)
+    smb2_body = smb2_hdr + (b"\x00" * (1454 - len(smb2_hdr)))
+    for i in range(320):
+        if i % 8 == 0:
+            ip_pkt = _ipv4_tcp("192.168.2.73", "192.168.2.130", 59563, 445, smb2_body, seq_num=1552460672 + (i // 8) * 1454, ack_num=2683160320 + i * 6, ttl=128, flags=0x18)
+            f = _dot11_qos_llc(victim_mac, vmware_mac, ap_bssid, 0x0800, ip_pkt, 1500 + i, from_ds=False, duration=73)
+        else:
+            ip_pkt = _ipv4_tcp("192.168.2.130", "192.168.2.73", 445, 59563, b"\x00" * 6, seq_num=2683160320 + i * 6, ack_num=1552460672 + ((i // 8) + 1) * 1454, ttl=64, flags=0x10)
+            f = _dot11_qos_llc(vmware_mac, victim_mac, ap_bssid, 0x0800, ip_pkt, 1500 + i, from_ds=True, duration=48)
+        packets.append((t0 + 98.0 + i * 0.0001, _radiotap(2437, -34) + f))
 
     _write_pcap(cap_path, DLT_IEEE802_11_RADIO, packets)
 
@@ -253,9 +275,11 @@ def build_ethernet_lan_pcap(out_path: str | Path) -> Path:
     dst_mac = _mac("0c:9d:92:54:fe:34")
     eth_ip = dst_mac + src_mac + struct.pack("!H", 0x0800)
 
-    sqli_http = b"GET /search?q=test'%20OR%201=1-- HTTP/1.1\r\nHost: 10.0.0.5\r\n\r\n"
+    sqli_req = b"GET /items.php?id=1%20UNION%20SELECT%201,2-- HTTP/1.1\r\nHost: 198.51.100.10\r\n\r\n"
+    sqli_resp = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + (b"A" * 1071)
     packets: list[tuple[float, bytes]] = []
     t0 = 1733300500.0
-    for i in range(6):
-        packets.append((t0 + i * 0.05, eth_ip + _ipv4_tcp("10.0.0.99", "10.0.0.5", 51000 + i, 8080, sqli_http)))
+    for i in range(18):
+        packets.append((t0 + i * 0.002, eth_ip + _ipv4_tcp("10.0.0.5", "198.51.100.10", 34652, 443, sqli_req, seq_num=500 + i * len(sqli_req), ack_num=10000 + i * len(sqli_resp), ttl=64, flags=0x18)))
+        packets.append((t0 + 0.001 + i * 0.002, src_mac + dst_mac + struct.pack("!H", 0x0800) + _ipv4_tcp("198.51.100.10", "10.0.0.5", 443, 34652, sqli_resp, seq_num=10000 + i * len(sqli_resp), ack_num=500 + (i + 1) * len(sqli_req), ttl=244, flags=0x18)))
     return _write_pcap(Path(out_path), DLT_EN10MB, packets)

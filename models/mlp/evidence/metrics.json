@@ -7,12 +7,12 @@
     ],
     "alpha": 0.0001,
     "learning_rate_init": 0.001,
-    "oversample_to": null
+    "oversample_min": 20000
   },
-  "accuracy": 0.9535992378137007,
-  "macro_f1": 0.8011111666211317,
-  "weighted_f1": 0.941386939706037,
-  "train_time_seconds": 146.14102697372437,
-  "predict_latency_ms_per_packet": 0.004968098000063037,
+  "accuracy": 0.9549677896152117,
+  "macro_f1": 0.7526358121142366,
+  "weighted_f1": 0.9534884620044077,
+  "train_time_seconds": 393.56225872039795,
+  "predict_latency_ms_per_packet": 0.009472289999848726,
   "total_test_packets": 1123085
 }

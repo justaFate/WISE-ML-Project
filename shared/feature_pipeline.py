@@ -18,6 +18,7 @@ SESSION_CLOCK_COLUMNS = frozenset({
     "wlan_radio.start_tsf",
     "wlan_radio.timestamp",
     "tcp.time_relative",
+    "udp.time_relative",
 })
 
 PROTOCOL_PRESENCE_COLUMNS = frozenset({
@@ -56,24 +57,49 @@ def parse_ie_length_sum(raw: str) -> float:
 
 
 def adapt_ethernet_row_if_needed(row: dict) -> dict:
-    """Normalize decrypted Ethernet or Open-WLAN L3 Data frames to match WPA2-decrypted training headers."""
-    has_l3 = bool(row.get("ip.src") or row.get("ipv6.src") or row.get("arp.src.proto_ipv4"))
-    if row.get("wlan.fc.type") not in (None, ""):
-        if str(row.get("wlan.fc.type")).strip() == "2" and has_l3:
-            if str(row.get("wlan.fc.protected", "")).strip().lower() in ("0", "false", ""):
-                adapted = dict(row)
+    """Align Ethernet II or non-standard Radiotap header lengths to AWID3 802.11 frame conventions."""
+    has_l3 = bool(row.get("ip.src") or row.get("ipv6.src") or row.get("arp.src.proto_ipv4") or row.get("arp.opcode"))
+    fc_type_raw = row.get("wlan.fc.type")
+    if fc_type_raw not in (None, ""):
+        fc_t = str(fc_type_raw).strip()
+        try:
+            rtap_len = float(row.get("radiotap.length") or 0.0)
+            frame_len = float(row.get("frame.len") or 0.0)
+        except (TypeError, ValueError):
+            rtap_len, frame_len = 0.0, 0.0
+        if rtap_len > 0.0 and rtap_len not in (56.0, 64.0) and frame_len > rtap_len and fc_t in ("0", "2"):
+            target_rtap = 56.0 if fc_t == "0" else 64.0
+            adapted = dict(row)
+            extra = 20.0 if (fc_t == "2" and has_l3 and str(row.get("wlan.fc.protected", "")).strip().lower() in ("0", "false", "")) else 0.0
+            adapted["frame.len"] = str(int(round(frame_len - rtap_len + target_rtap + extra)))
+            adapted["radiotap.length"] = str(int(target_rtap))
+            if extra > 0.0:
                 adapted["wlan.fc.protected"] = "1"
-                return adapted
+            return adapted
         return row
     if not (row.get("eth.src") or has_l3):
         return row
     adapted = dict(row)
-    adapted.setdefault("frame.encap_type", "23")
+    try:
+        eth_len = float(adapted.get("frame.len") or 0.0)
+        if eth_len > 0.0:
+            adapted["frame.len"] = str(int(round(eth_len + 104.0)))
+    except (TypeError, ValueError):
+        pass
+    sport = str(adapted.get("tcp.srcport") or adapted.get("udp.srcport") or "").strip()
+    dport = str(adapted.get("tcp.dstport") or adapted.get("udp.dstport") or "").strip()
+    from_srv = sport.isdigit() and dport.isdigit() and int(sport) < 1024 <= int(dport)
+    adapted["frame.encap_type"] = "23"
     adapted["wlan.fc.type"] = "2"
     adapted["wlan.fc.subtype"] = "8"
-    adapted["wlan.fc.ds"] = "0x01"
+    adapted["wlan.fc.ds"] = "0x02" if from_srv else "0x01"
     adapted["wlan.fc.protected"] = "1"
     adapted["llc"] = "llc"
+    if not adapted.get("wlan.seq"):
+        try:
+            adapted["wlan.seq"] = str(int(adapted.get("frame.number") or 1) % 4096)
+        except (TypeError, ValueError):
+            adapted["wlan.seq"] = "100"
     if adapted.get("eth.src") and not adapted.get("wlan.sa"):
         adapted["wlan.sa"] = adapted["eth.src"]
     if adapted.get("eth.dst") and not adapted.get("wlan.da"):
@@ -192,16 +218,17 @@ class LiveFeatureProcessor:
         if not s or s.lower() in ("nan", "none", "?"):
             return default_v
 
-        if col_name == "wlan.tag.length" and "," in s:
-            s_sum = parse_ie_length_sum(s)
-            return s_sum if math.isfinite(s_sum) else default_v
-
-        if col_name == "wlan.tag":
-            cmap = self.category_maps.get(col_name)
-            if cmap and s in cmap:
+        cmap = self.category_maps.get(col_name)
+        if cmap:
+            s_norm = s.replace('"', "").replace(",", "-")
+            if s_norm in cmap:
+                return float(cmap[s_norm])
+            if s in cmap:
                 return float(cmap[s])
-            if "," in s:
-                s = s.split(",", 1)[0].strip()
+
+        if col_name == "wlan.tag.length" and ("," in s or "-" in s):
+            s_sum = parse_ie_length_sum(s.replace("-", ","))
+            return s_sum if math.isfinite(s_sum) else default_v
 
         if "," in s:
             s = s.split(",", 1)[0].strip()

@@ -47,6 +47,8 @@ METADATA_COLUMNS = SOURCE_METADATA_COLUMNS + [
     "wlan_radio.channel",
     "wlan_radio.frequency",
     "radiotap.channel.freq",
+    "radiotap.length",
+    "radiotap.flags.fcs",
     "wlan_radio.signal_dbm",
     "radiotap.dbm_antsignal",
     "wlan.seq",

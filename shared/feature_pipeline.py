@@ -70,10 +70,16 @@ def adapt_ethernet_row_if_needed(row: dict) -> dict:
         if rtap_len > 0.0 and rtap_len not in (56.0, 64.0) and frame_len > rtap_len and fc_t in ("0", "2"):
             target_rtap = 56.0 if fc_t == "0" else 64.0
             adapted = dict(row)
-            extra = 20.0 if (fc_t == "2" and has_l3 and str(row.get("wlan.fc.protected", "")).strip().lower() in ("0", "false", "")) else 0.0
+            has_fcs = str(row.get("radiotap.flags.fcs", "")).strip().lower() in ("1", "true")
+            unprotected_l3 = (
+                fc_t == "2"
+                and has_l3
+                and str(row.get("wlan.fc.protected", "")).strip().lower() in ("0", "false", "")
+            )
+            extra = (16.0 if has_fcs else 20.0) if unprotected_l3 else 0.0
             adapted["frame.len"] = str(int(round(frame_len - rtap_len + target_rtap + extra)))
             adapted["radiotap.length"] = str(int(target_rtap))
-            if extra > 0.0:
+            if unprotected_l3:
                 adapted["wlan.fc.protected"] = "1"
             return adapted
         return row

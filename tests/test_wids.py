@@ -36,6 +36,8 @@ from shared.training_core import (
 )
 from shared.wireless_context import WirelessContextInspector
 from tests.pcap_factory import build_ethernet_lan_pcap, build_multi_attack_wireless_capture
+from tools.ar9271_testbench import run_ar9271_profile_verification
+from tools.sniffer import AircrackMonitorManager
 from tools.wids_cli import main as wids_main
 
 
@@ -225,3 +227,52 @@ def test_cli_detect_and_compare_three_models(tmp_path):
     assert wids_main(["detect", str(eth_pcap), "-o", str(eth_json)]) == 0
     eth_payload = json.loads(eth_json.read_text(encoding="utf-8"))
     assert any(inc["attack"] == "SQL_Injection" for inc in eth_payload["incidents"])
+
+
+def test_ar9271_hardware_detection_and_radiotap_fcs_compatibility(tmp_path, monkeypatch):
+    assert "Qualcomm Atheros" in (lookup_mac_vendor("04:f0:21:bb:cc:dd") or "")
+    assert "TP-Link" in (lookup_mac_vendor("64:70:02:11:22:33") or "")
+
+    # Simulate sysfs USB AR9271 interface wlx503eaae31fbe (0cf3:9271, ath9k_htc)
+    usb_dev = tmp_path / "devices" / "usb1" / "1-2"
+    usb_iface = usb_dev / "1-2:1.0"
+    drv_dir = tmp_path / "drivers" / "ath9k_htc"
+    sys_net = tmp_path / "net"
+    net_iface = sys_net / "wlx503eaae31fbe"
+    usb_iface.mkdir(parents=True)
+    drv_dir.mkdir(parents=True)
+    (net_iface / "wireless").mkdir(parents=True)
+    (usb_dev / "idVendor").write_text("0cf3\n", encoding="utf-8")
+    (usb_dev / "idProduct").write_text("9271\n", encoding="utf-8")
+    (usb_iface / "driver").symlink_to(drv_dir)
+    (net_iface / "device").symlink_to(usb_iface)
+    (net_iface / "address").write_text("50:3e:aa:e3:1f:be\n", encoding="utf-8")
+
+    hw = AircrackMonitorManager.inspect_interface_hardware("wlx503eaae31fbe", sys_net=sys_net)
+    assert hw["is_ar9271"] is True
+    assert hw["usb_id"] == "0cf3:9271"
+    assert hw["driver"] == "ath9k_htc"
+
+    monkeypatch.setattr(
+        AircrackMonitorManager,
+        "inspect_interface_hardware",
+        classmethod(lambda cls, iface, sys_net=sys_net: hw),
+    )
+    with pytest.raises(ValueError, match="2.4 GHz"):
+        AircrackMonitorManager.start_monitor_mode("wlx503eaae31fbe", channel=36)
+
+    # Verify FCS-aware frame length alignment and full 13/13 detection on ath9k_htc 26-byte Radiotap + FCS
+    r_no_fcs = adapt_ethernet_row_if_needed({
+        "wlan.fc.type": "2", "wlan.fc.protected": "0", "radiotap.length": "14",
+        "radiotap.flags.fcs": "0", "frame.len": "94", "arp.opcode": "2",
+    })
+    r_with_fcs = adapt_ethernet_row_if_needed({
+        "wlan.fc.type": "2", "wlan.fc.protected": "0", "radiotap.length": "26",
+        "radiotap.flags.fcs": "1", "frame.len": "110", "arp.opcode": "2",
+    })
+    assert r_no_fcs["frame.len"] == r_with_fcs["frame.len"] == "164"
+
+    report = run_ar9271_profile_verification()
+    lgbm_summary = next(m for m in report["models"] if m["model"] == "lightgbm")
+    assert lgbm_summary["coverage_count"] == 13
+    assert lgbm_summary["single_benign_deauth_false_positive"] is False

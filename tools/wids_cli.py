@@ -570,17 +570,22 @@ def cmd_airmon(args: argparse.Namespace) -> int:
     table.add_column("Chế độ (Mode)")
     table.add_column("Địa chỉ MAC")
     table.add_column("Kênh")
+    table.add_column("Driver / Chipset")
 
     if not ifaces:
         console.print("[yellow][!] Không tìm thấy giao diện mạng khả dụng.[/yellow]")
     else:
         for info in ifaces:
             m_style = "bold green" if info["type"] == "monitor" else ("cyan" if "ethernet" in info["type"] else "yellow")
+            chip = info.get("chipset") or info.get("driver") or "-"
+            if info.get("is_ar9271"):
+                chip = f"[bold green]{chip}[/bold green]"
             table.add_row(
                 info["interface"],
                 f"[{m_style}]{info['type']}[/{m_style}]",
                 info["addr"] or "N/A",
                 str(info["channel"] or "-"),
+                chip,
             )
         console.print(table)
 

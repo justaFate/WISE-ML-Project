@@ -172,12 +172,48 @@ class AircrackMonitorManager:
 
     CHANNELS_24GHZ = (1, 6, 11, 2, 3, 4, 5, 7, 8, 9, 10, 12, 13)
     CHANNELS_5GHZ = (36, 40, 44, 48, 149, 153, 157, 161, 165)
+    AR9271_USB_IDS = frozenset({"0cf3:9271", "0cf3:1006"})
 
-    @staticmethod
-    def list_wireless_interfaces() -> list[dict]:
+    @classmethod
+    def inspect_interface_hardware(cls, interface: str, sys_net: Path = Path("/sys/class/net")) -> dict:
+        """Read kernel driver and USB chipset metadata from sysfs for a network interface."""
+        info = {"driver": None, "usb_id": None, "chipset": None, "is_ar9271": False}
+        dev_dir = sys_net / interface / "device"
+        if not dev_dir.exists():
+            return info
+        drv_link = dev_dir / "driver"
+        if drv_link.exists():
+            try:
+                info["driver"] = drv_link.resolve().name
+            except OSError:
+                pass
+        try:
+            cur = dev_dir.resolve()
+            for parent in (cur, *cur.parents):
+                vid_f = parent / "idVendor"
+                pid_f = parent / "idProduct"
+                if vid_f.is_file() and pid_f.is_file():
+                    vid = vid_f.read_text(encoding="utf-8").strip().lower()
+                    pid = pid_f.read_text(encoding="utf-8").strip().lower()
+                    info["usb_id"] = f"{vid}:{pid}"
+                    break
+                if str(parent) in ("/sys/devices", "/sys", "/"):
+                    break
+        except OSError:
+            pass
+
+        if info["usb_id"] in cls.AR9271_USB_IDS or info["driver"] == "ath9k_htc":
+            info["is_ar9271"] = True
+            info["chipset"] = "Qualcomm Atheros AR9271 (2.4 GHz)"
+        elif info["driver"]:
+            info["chipset"] = info["driver"]
+        return info
+
+    @classmethod
+    def list_wireless_interfaces(cls, sys_net: Path = Path("/sys/class/net")) -> list[dict]:
         interfaces: list[dict] = []
         seen_names: set[str] = set()
-        if shutil.which("iw"):
+        if shutil.which("iw") and sys_net == Path("/sys/class/net"):
             try:
                 out = subprocess.check_output(["iw", "dev"], stderr=subprocess.DEVNULL, text=True)
                 current: dict | None = None
@@ -185,6 +221,7 @@ class AircrackMonitorManager:
                     line = raw_line.strip()
                     if line.startswith("Interface "):
                         if current:
+                            current.update(cls.inspect_interface_hardware(current["interface"], sys_net=sys_net))
                             interfaces.append(current)
                             seen_names.add(current["interface"])
                         current = {"interface": line.split()[1], "type": "wireless", "channel": None, "addr": None}
@@ -198,12 +235,12 @@ class AircrackMonitorManager:
                             if m:
                                 current["channel"] = int(m.group(1))
                 if current:
+                    current.update(cls.inspect_interface_hardware(current["interface"], sys_net=sys_net))
                     interfaces.append(current)
                     seen_names.add(current["interface"])
             except (subprocess.SubprocessError, OSError):
                 pass
 
-        sys_net = Path("/sys/class/net")
         if sys_net.is_dir():
             for dev in sorted(sys_net.iterdir()):
                 if dev.name == "lo" or dev.name in seen_names:
@@ -211,12 +248,14 @@ class AircrackMonitorManager:
                 addr_file = dev / "address"
                 mac = addr_file.read_text(encoding="utf-8").strip() if addr_file.is_file() else None
                 is_wlan = (dev / "wireless").exists() or (dev / "phy80211").exists()
-                interfaces.append({
+                entry = {
                     "interface": dev.name,
                     "type": "wireless" if is_wlan else "ethernet/lan",
                     "channel": None,
                     "addr": mac,
-                })
+                }
+                entry.update(cls.inspect_interface_hardware(dev.name, sys_net=sys_net))
+                interfaces.append(entry)
         return interfaces
 
     @classmethod
@@ -226,8 +265,21 @@ class AircrackMonitorManager:
                 return info["type"]
         return None
 
-    @staticmethod
-    def start_monitor_mode(interface: str, channel: int | None = None, kill_conflicting: bool = False) -> str:
+    @classmethod
+    def start_monitor_mode(cls, interface: str, channel: int | None = None, kill_conflicting: bool = False) -> str:
+        hw = cls.inspect_interface_hardware(interface)
+        if hw.get("is_ar9271") and channel is not None and channel > 14:
+            raise ValueError(
+                f"Card Atheros AR9271 ({interface}) chỉ hỗ trợ băng tần 2.4 GHz (kênh 1-14); không thể đặt kênh 5 GHz ({channel})."
+            )
+
+        pre_ifaces = cls.list_wireless_interfaces()
+        pre_monitors = {i["interface"] for i in pre_ifaces if i["type"] == "monitor"}
+        orig_mac = next(
+            (normalize_mac(i["addr"]) for i in pre_ifaces if i["interface"] == interface and i.get("addr")),
+            None,
+        )
+
         if not shutil.which("airmon-ng"):
             raise RuntimeError("'airmon-ng' not found. Please install aircrack-ng.")
         if kill_conflicting:
@@ -239,10 +291,19 @@ class AircrackMonitorManager:
         if res.returncode != 0:
             raise RuntimeError(f"airmon-ng start failed (run with sudo): {res.stderr.strip() or res.stdout.strip()}")
 
-        for info in AircrackMonitorManager.list_wireless_interfaces():
+        post_ifaces = cls.list_wireless_interfaces()
+        for info in post_ifaces:
+            if info["type"] == "monitor" and info["interface"] not in pre_monitors:
+                return info["interface"]
+        if orig_mac:
+            for info in post_ifaces:
+                cand_mac = normalize_mac(info.get("addr"))
+                if info["type"] == "monitor" and cand_mac and cand_mac[:14] == orig_mac[:14]:
+                    return info["interface"]
+        for info in post_ifaces:
             if info["type"] == "monitor" and (info["interface"] == interface or info["interface"].startswith(interface)):
                 return info["interface"]
-        if AircrackMonitorManager.get_interface_mode(f"{interface}mon") == "monitor":
+        if cls.get_interface_mode(f"{interface}mon") == "monitor":
             return f"{interface}mon"
         return interface
 

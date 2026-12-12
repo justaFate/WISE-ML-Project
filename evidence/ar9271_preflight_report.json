@@ -1,5 +1,5 @@
 {
-  "timestamp_utc": "2026-12-06T13:39:49.183650+00:00",
+  "timestamp_utc": "2026-12-07T06:51:31.770407+00:00",
   "profile": "Qualcomm Atheros AR9271 (ath9k_htc, 2.4 GHz, 26-byte Radiotap + 4-byte FCS)",
   "observed_radiotap_lengths": [
     26
@@ -32,7 +32,7 @@
       "coverage_count": 13,
       "target_classes_count": 13,
       "single_benign_deauth_false_positive": false,
-      "latency_ms_per_packet": 0.2214,
+      "latency_ms_per_packet": 0.1729,
       "incidents": [
         {
           "time_start": "2024-12-05T12:00:10.140+00:00",
@@ -545,7 +545,7 @@
       "coverage_count": 9,
       "target_classes_count": 13,
       "single_benign_deauth_false_positive": false,
-      "latency_ms_per_packet": 0.2448
+      "latency_ms_per_packet": 0.2354
     },
     {
       "model": "mlp",
@@ -568,7 +568,7 @@
       "coverage_count": 11,
       "target_classes_count": 13,
       "single_benign_deauth_false_positive": false,
-      "latency_ms_per_packet": 0.1709
+      "latency_ms_per_packet": 0.1579
     }
   ]
 }

@@ -1,12 +1,15 @@
-cd "${REPO:-$HOME/Desktop/WISE-ML-Project}" && mkdir -p evidence
+cd "${REPO:-$HOME/Documents/WISE-ML-Project}" && mkdir -p evidence
 
 IFACE=wlan0
-MON=wlan0mon
-CH=13
-SSID='WISE-Lab-24G'
-BSSID='72:25:80:29:68:94'
+MON=wlan0
+CH=6
+NAME_HINT=skibidi
+BSSID=''
+SSID=''
 CAP=evidence/ar9271_real_capture.cap
-read -rsp "Nhap PSK cua AP lab: " PSK; echo
+CAPP=evidence/ar9271_real_capture_pcap.cap
+printf 'Nhap PSK hotspot: '; read -rs PSK; echo
+echo "PSK dai ${#PSK} ky tu"
 
 echo "=== BUOC 1: Chuan bi card AR9271, bat Monitor Mode kenh $CH ==="
 iw dev
@@ -17,9 +20,9 @@ sudo nmcli device set $IFACE managed no
 sudo .venv/bin/wids airmon --start $IFACE -c $CH
 .venv/bin/wids airmon --status
 iw dev
-echo "KY VONG: $MON o che do monitor (type monitor, channel $CH). Neu ten khac, sua bien MON o dau file"
+echo "KY VONG: $MON o type monitor, channel $CH. Giao dien co the giu ten wlan0 (khong doi thanh wlan0mon), khi do MON=wlan0 la dung"
 
-echo "=== BUOC 2: Preflight phan cung ==="
+echo "=== BUOC 2: Preflight phan cung (khong can hotspot) ==="
 sudo .venv/bin/python tools/ar9271_testbench.py \
   --check-env --verify-profile \
   -o evidence/ar9271_preflight_report.json
@@ -28,31 +31,46 @@ sudo .venv/bin/python tools/ar9271_testbench.py \
   -o evidence/ar9271_live_smoke.json
 echo "KY VONG: driver ath9k_htc + firmware htc_9271 OK, live-smoke thu duoc khung"
 
-echo "=== BUOC 3: Phat hien tren file MAU 13 tan cong (AP tin cay: Corp-WPA2-Lab) ==="
+echo "=== BUOC 3: Phat hien tren file MAU 13 tan cong (khong can hotspot) ==="
 .venv/bin/wids detect shared/sample_captures/lab_multi_attacks-01.cap \
   --trusted-ap '0c:9d:92:54:fe:34=Corp-WPA2-Lab' \
   --compare-models \
   -o evidence/ar9271_13attacks_compare.json
-echo "KY VONG: bang doi sanh LightGBM / RandomForest / MLP, co su co cho cac loai tan cong"
+echo "KY VONG: LightGBM 13 su co, Random Forest 8, MLP 11 (khung 194/61/408)"
 
-echo "=== BUOC 4: Xac nhan AP that o dung kenh (20 giay, tu dung) ==="
+echo "=== BUOC 4: Quet hotspot, tu dong lay BSSID va SSID ==="
+echo "TRUOC KHI QUET: bat hotspot iPhone, giu man hinh sang o trang Personal Hotspot, bat Maximize Compatibility, noi laptop Windows vao hotspot"
 rm -f evidence/ar9271_airodump-*
-sudo timeout -s INT 20 airodump-ng $MON --band bg --essid "$SSID" \
-  --write evidence/ar9271_airodump --output-format csv
-grep -ih "$BSSID" evidence/ar9271_airodump-*.csv
-echo "KY VONG: thay dong BSSID $BSSID, cot channel = $CH. Neu khong: dung lai, kiem tra AP/kenh"
+sudo timeout -s INT 20 airodump-ng $MON -c $CH --write evidence/ar9271_airodump --output-format csv
+BSSID=$(tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v hint="$NAME_HINT" '/^Station MAC/{exit} NR>2 && tolower($14) ~ hint {print $1; exit}')
+SSID=$(tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v hint="$NAME_HINT" '/^Station MAC/{exit} NR>2 && tolower($14) ~ hint {print $14; exit}')
+echo "BSSID=[$BSSID] SSID=[$SSID]"
+test -n "$BSSID" && echo "OK: tim thay hotspot" || echo "LOI: khong thay hotspot tren kenh $CH. Kiem tra man hinh iPhone, kenh (airodump-ng $MON --band bg), roi chay lai buoc 4"
+printf '%s' "$SSID" | hexdump -C | head -3
+echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. Dau nhay: 27 la nhay thang, e2 80 99 la nhay cong. BSSID iPhone doi moi lan bat hotspot nen phai quet lai"
+tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v b="$BSSID" '/^Station MAC/{f=1;next} f && toupper($6)==toupper(b) {print "client:", $1, "| packets:", $5}'
+echo "KY VONG: it nhat 1 dong client (MAC laptop Windows). Neu khong co: laptop chua noi vao hotspot"
 
 echo "=== BUOC 5: Khoa kenh roi bat file THAT 60 giay ==="
 sudo .venv/bin/wids airmon --set-channel $MON -c $CH
-echo "SAU KHI THAY 'Capturing on': cho 5 giay, TAT roi BAT Wi-Fi Windows 1 lan, sau do luot 1-2 trang web"
+echo "SAU KHI THAY 'Capturing on': cho 5 giay, TAT roi BAT Wi-Fi Windows 1 lan, doi noi lai xong, luot 1-2 trang web, giu cho den het 60 giay"
 sudo tshark -i $MON -a duration:60 -F pcap -w - > "$CAP"
 ls -lh "$CAP"
 test -s "$CAP" && echo "OK: co du lieu" || echo "LOI: file rong, bat lai"
+file "$CAP"
+editcap -F pcap "$CAP" "$CAPP"
+echo "KY VONG: file vai MB. Ban pcap cho aircrack-ng: $CAPP"
 
 echo "=== BUOC 6: Kiem tra handshake EAPOL ==="
 tshark -r "$CAP" -Y "eapol && wlan.bssid == $BSSID"
 tshark -r "$CAP" -Y "eapol && wlan.bssid == $BSSID" 2>/dev/null | wc -l
 echo "KY VONG: toi thieu 4 goi EAPOL (M1-M4). Neu < 4: bat lai buoc 5"
+
+echo "=== BUOC 6B: Kiem tra PSK khop voi handshake truoc khi giai ma ==="
+printf '%s\n' "$PSK" > evidence/psk_check.txt
+aircrack-ng -w evidence/psk_check.txt -b "$BSSID" "$CAPP"
+rm -f evidence/psk_check.txt
+echo "KY VONG: KEY FOUND. KEY NOT FOUND nghia la PSK sai: nhap lai PSK roi chay lai tu buoc 6B. No valid WPA handshakes: bat lai buoc 5"
 
 echo "=== BUOC 7: Giai ma WPA2 va doi sanh 3 mo hinh tren file that ==="
 .venv/bin/wids detect "$CAP" \
@@ -61,17 +79,22 @@ echo "=== BUOC 7: Giai ma WPA2 va doi sanh 3 mo hinh tren file that ==="
   -Y "not (radiotap.flags.badfcs == 1) && wlan.bssid == $BSSID" \
   --compare-models \
   -o evidence/ar9271_real_compare.json
-echo "KY VONG: luu luong binh thuong nen it hoac khong co canh bao; phan phat hien tan cong den tu file mau o buoc 3"
+echo "KY VONG: luu luong binh thuong, ly tuong 0 su co. Lan test truoc ca 3 mo hinh deu bao gia: LightGBM 1 su co Krack, RF 1, MLP 4 (MLP gan co 904/1054 khung). Ghi nhan la han che thuc nghiem, khong phai loi buoi test"
 
 echo "=== BUOC 8: Chung minh giai ma xuyen WPA2 thay goi IP that ==="
 tshark -r "$CAP" \
   -o 'wlan.enable_decryption:TRUE' \
   -o "uat:80211_keys:\"wpa-pwd\",\"$PSK:$SSID\"" \
   -Y "ip && wlan.bssid == $BSSID" | head -n 15
-echo "KY VONG: thay goi IP/DNS/TLS cua Windows luot web"
+echo "KY VONG: thay goi IP/DNS/TLS cua laptop luot web. Neu rong: PSK hoac SSID sai (xem buoc 6B va hexdump o buoc 4), hoac handshake khong nam trong file"
 
 echo "=== BUOC 9: Don dep, tra Wi-Fi ve may ==="
-sudo .venv/bin/wids airmon --stop $MON
+sudo .venv/bin/wids airmon --stop $MON || { sudo ip link set $IFACE down; sudo iw dev $IFACE set type managed; sudo ip link set $IFACE up; }
 sudo nmcli device set $IFACE managed yes
-.venv/bin/wids airmon --status
-echo "KY VONG: $IFACE o che do managed, Wi-Fi hoat dong lai"
+iw dev
+echo "KY VONG: $IFACE o type managed"
+
+echo "=== BUOC 10: Luu ket qua (KHONG day file .cap len GitHub) ==="
+echo "File .cap chua luu luong that cua laptop va handshake, ai co PSK la giai ma duoc. Chi day cac file JSON:"
+echo "git add evidence/ar9271_real_compare.json evidence/ar9271_13attacks_compare.json evidence/ar9271_preflight_report.json evidence/ar9271_live_smoke.json"
+echo "Sau buoi test nen doi mat khau hotspot"

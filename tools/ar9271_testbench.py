@@ -389,7 +389,7 @@ def run_live_smoke_test(
     AircrackMonitorManager.set_channel(iface, channel)
     predictor = load_predictor(DEFAULT_MODEL, root_dir=PROJECT_ROOT)
     inspector = WirelessContextInspector(trusted_aps=trusted_aps)
-    merger = LiveIncidentMerger(minimum_confidence=0.55, gap_seconds=30.0, cooldown_seconds=10.0, min_frames=2)
+    merger = LiveIncidentMerger(gap_seconds=30.0, cooldown_seconds=10.0, min_frames=2)
     sniffer = WirelessSniffer(iface, predictor.feature_columns, wpa_keys=wpa_keys)
 
     console.print(
@@ -430,14 +430,14 @@ def run_live_smoke_test(
             t0 = time.perf_counter()
             p_idx, p_conf, p_notes = predictor.predict_rows(batch, live_or_pcap=True, context_inspector=inspector)
             latencies_ms.append((time.perf_counter() - t0) * 1000.0 / len(batch))
-            merger.ingest_batch(batch, p_idx, p_conf, p_notes)
+            merger.ingest_batch(batch, p_idx, p_conf, context_notes=p_notes)
             batch.clear()
 
     if batch:
         t0 = time.perf_counter()
         p_idx, p_conf, p_notes = predictor.predict_rows(batch, live_or_pcap=True, context_inspector=inspector)
         latencies_ms.append((time.perf_counter() - t0) * 1000.0 / len(batch))
-        merger.ingest_batch(batch, p_idx, p_conf, p_notes)
+        merger.ingest_batch(batch, p_idx, p_conf, context_notes=p_notes)
 
     incidents = merger.finalize_incidents()
     median_rssi = round(float(np.median(rssi_values)), 1) if rssi_values else None

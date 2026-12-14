@@ -1,7 +1,7 @@
 cd "${REPO:-$HOME/Documents/WISE-ML-Project}" && mkdir -p evidence
 
 IFACE=wlan0
-MON=wlan0
+MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
 CH=6
 NAME_HINT=skibidi
 BSSID=''
@@ -20,7 +20,9 @@ sudo nmcli device set $IFACE managed no
 sudo .venv/bin/wids airmon --start $IFACE -c $CH
 .venv/bin/wids airmon --status
 iw dev
-echo "KY VONG: $MON o type monitor, channel $CH. Giao dien co the giu ten wlan0 (khong doi thanh wlan0mon), khi do MON=wlan0 la dung"
+MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
+echo "MON=$MON"
+echo "KY VONG: MON la ten giao dien monitor that, thuong la wlan0mon (airmon-ng tao interface moi) hoac van la wlan0 (chuyen che do tai cho). type monitor, channel $CH. Moi buoc sau dung $MON, khong go tay ten"
 
 echo "=== BUOC 2: Preflight phan cung (khong can hotspot) ==="
 sudo .venv/bin/python tools/ar9271_testbench.py \
@@ -39,6 +41,8 @@ echo "=== BUOC 3: Phat hien tren file MAU 13 tan cong (khong can hotspot) ==="
 echo "KY VONG: LightGBM 13 su co, Random Forest 8, MLP 11 (khung 194/61/408)"
 
 echo "=== BUOC 4: Quet hotspot, tu dong lay BSSID va SSID ==="
+MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
+echo "MON=$MON"
 echo "TRUOC KHI QUET: bat hotspot iPhone, giu man hinh sang o trang Personal Hotspot, bat Maximize Compatibility, noi laptop Windows vao hotspot"
 rm -f evidence/ar9271_airodump-*
 sudo timeout -s INT 20 airodump-ng $MON -c $CH --write evidence/ar9271_airodump --output-format csv
@@ -92,7 +96,7 @@ echo "=== BUOC 9: Don dep, tra Wi-Fi ve may ==="
 sudo .venv/bin/wids airmon --stop $MON || { sudo ip link set $IFACE down; sudo iw dev $IFACE set type managed; sudo ip link set $IFACE up; }
 sudo nmcli device set $IFACE managed yes
 iw dev
-echo "KY VONG: $IFACE o type managed"
+echo "KY VONG: $IFACE tro lai ten wlan0, type managed (wlan0mon bien mat)"
 
 echo "=== BUOC 10: Luu ket qua (KHONG day file .cap len GitHub) ==="
 echo "File .cap chua luu luong that cua laptop va handshake, ai co PSK la giai ma duoc. Chi day cac file JSON:"

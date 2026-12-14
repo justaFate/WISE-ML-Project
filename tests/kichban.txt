@@ -1,6 +1,4 @@
 cd "${REPO:-$HOME/Documents/WISE-ML-Project}" && mkdir -p evidence
-echo "DAN NGUYEN KHOI tu file nay, KHONG go lai bang tay: go lai hay lam mat dau \$ va khoang trang, khien lenh chay sai ma khong bao loi"
-echo "Moi khoi (tu dong echo BUOC den het) dan rieng, doi chay xong moi dan khoi sau. Chay trong CUNG MOT terminal vi cac bien chi song trong terminal do"
 
 IFACE=wlan0
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
@@ -8,9 +6,7 @@ CH=6
 NAME_HINT=poop
 BSSID=''
 SSID=''
-CAP=evidence/hs-01.cap
-printf 'Nhap PSK hotspot: '; read -rs PSK; echo
-echo "PSK dai ${#PSK} ky tu"
+CAP=''
 
 echo "=== BUOC 1: Chuan bi card AR9271, bat Monitor Mode kenh $CH ==="
 iw dev
@@ -38,14 +34,20 @@ sudo .venv/bin/python tools/ar9271_testbench.py \
   -o evidence/ar9271_live_smoke.json
 echo "KY VONG: driver ath9k_htc + firmware htc_9271 OK, LightGBM 13/13 lop, live-smoke thu duoc khung (lan do: 8589 khung/10s, 26 BSSID, 21 su co nhieu moi truong)"
 
-echo "=== BUOC 3: Phat hien tren file MAU 13 tan cong (khong can hotspot) ==="
+echo "=== BUOC 3 (KICH BAN 2): Phat hien tren file MAU 13 tan cong (khong can hotspot) ==="
+echo "Luu y khi bao cao: lab_multi_attacks-01.cap la tep MO PHONG do tests/pcap_factory.py tao, khong phai tan cong that"
 .venv/bin/wids detect shared/sample_captures/lab_multi_attacks-01.cap \
   --trusted-ap '0c:9d:92:54:fe:34=Corp-WPA2-Lab' \
   --compare-models \
   -o evidence/ar9271_13attacks_compare.json
 echo "KY VONG (da do tren Kali): LightGBM 14 su co, Random Forest 9, MLP 12 (khung 200/67/414). Lech 1 su co so voi may khac la binh thuong"
 
-echo "=== BUOC 4: Quet hotspot, tu dong lay BSSID va SSID ==="
+echo "=== BUOC 3B (KICH BAN 2): Tap mau 1120 khung AWID3 THAT co nhan (dang CSV), tu cham diem theo lop ==="
+.venv/bin/wids detect shared/test_sample.csv \
+  -o evidence/test_sample_alerts.json
+echo "KY VONG (da do): quet 1120 khung (14 lop x 80), 831 khung bi gan tan cong, 37 su co. Bang Ground Truth: Accuracy 82.50 phan tram, Macro-F1 80.84 phan tram. Lop tot: RogueAP, Botnet 1.00, SSDP, Website_spoofing 0.99, SSH 0.99, Deauth 0.98. Lop kem: Malware 0.00 (khong bat duoc), SQL_Injection 0.61, (Re)Assoc 0.78, Disas 0.79. Normal precision thap (0.37) vi nhieu khung tan cong bi coi la binh thuong"
+
+echo "=== BUOC 4 (KICH BAN 1): Quet hotspot, tu dong lay BSSID va SSID ==="
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
 echo "MON=$MON"
 echo "TRUOC KHI QUET: bat mang King Poop (WPA2, 2.4GHz, kenh $CH), giu man hinh thiet bi phat luon sang, noi laptop Windows vao mang. Neu doi mang khac: sua NAME_HINT o dau file"
@@ -56,53 +58,35 @@ SSID=$(tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v hint="$NAME_
 echo "BSSID=[$BSSID] SSID=[$SSID]"
 test -n "$BSSID" && echo "OK: tim thay hotspot" || echo "LOI: khong thay hotspot tren kenh $CH. Kiem tra thiet bi phat, NAME_HINT, kenh (airodump-ng $MON --band bg), roi chay lai buoc 4"
 printf '%s' "$SSID" | hexdump -C | head -3
-echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. Dau nhay: 27 la nhay thang, e2 80 99 la nhay cong. BSSID ngau nhien (bat dau 42, 52, 9E...) doi moi lan bat lai mang nen phai quet lai. Mang King Poop: BSSID 42:56:F5:32:E0:04, kenh 6"
+echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. BSSID ngau nhien (bat dau 42, 52, 9E...) doi moi lan bat lai mang nen phai quet lai. Mang King Poop: BSSID 42:56:F5:32:E0:04, kenh 6"
 tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v b="$BSSID" '/^Station MAC/{f=1;next} f && toupper($6)==toupper(b) {print "client:", $1, "| packets:", $5}'
 echo "KY VONG: it nhat 1 dong client (MAC laptop Windows). Neu khong co: laptop chua noi vao hotspot"
 
-echo "=== BUOC 5: Bat handshake bang airodump-ng (toi da 240 giay, tu dung) ==="
+echo "=== BUOC 5 (KICH BAN 1): Bat goi tin that 90 giay (tu dung) ==="
 sudo .venv/bin/wids airmon --set-channel $MON -c $CH
-F=evidence/hs_$(date +%H%M%S)
+F=evidence/real_$(date +%H%M%S)
 CAP=${F}-01.cap
 echo "Se ghi vao $CAP"
-echo "DAN KHOI SAU RIENG MOT MINH. KHI THAY BANG AIRODUMP: tren laptop Windows bat che do may bay 5 giay, tat di, noi lai King Poop (nhap mat khau neu hoi). Sau moi lan noi lai, nhin goc tren ben phai: chua thay 'WPA handshake: BSSID' thi lap lai, co the 3-4 lan. Card hay bo sot 1 goi handshake (luc M1, luc M2) nen can nhieu lan. Thay dong do roi xem video khoang 30 giay, bam Ctrl+C. Khong bam thi tu dung sau 240 giay"
-sudo timeout -s INT 240 airodump-ng $MON -c $CH --bssid $BSSID -w $F --output-format pcap
+echo "KHI THAY BANG AIRODUMP: tren laptop Windows luot web binh thuong trong 90 giay. KHONG can ngat/noi lai Wi-Fi, KHONG can handshake. Het 90 giay tu dung, hoac bam Ctrl+C som"
+sudo timeout -s INT 90 airodump-ng $MON -c $CH --bssid $BSSID -w $F --output-format pcap
 ls -lh "$CAP"
 test -s "$CAP" && echo "OK: co du lieu" || echo "LOI: file rong, bat lai"
-echo "KY VONG: file dang pcap, ten co gio (khong ghi de file cu). Khong thay dong WPA handshake: bat lai buoc 5"
+echo "KY VONG: file dang pcap vai MB, ten co gio (khong ghi de file cu)"
 
-echo "=== BUOC 6: Kiem tra handshake EAPOL ==="
-tshark -r "$CAP" -Y "eapol" 2>/dev/null | head -20
-echo "KY VONG: M2 va (M1 hoac M3) cua CUNG MOT lan bat tay (thoi gian cach nhau duoi 0.1 giay). Da gap: M1+M3+M4 thieu M2 hoac chi M2 le loi tu hai lan khac nhau: khong giai ma duoc. Thieu thi bat lai buoc 5"
-
-echo "=== BUOC 6B: Kiem tra handshake va PSK bang aircrack-ng (cong chan truoc khi giai ma) ==="
-printf '%s\n' "$PSK" > evidence/psk_check.txt
-aircrack-ng -w evidence/psk_check.txt -b "$BSSID" "$CAP"
-rm -f evidence/psk_check.txt
-echo "KY VONG: KEY FOUND (vua xac nhan PSK dung, vua co handshake day du). KEY NOT FOUND: PSK sai, nhap lai. No valid WPA handshakes hoac no EAPOL data: handshake thieu goi, bat lai buoc 5. Chi sang buoc 7 va 8 khi da KEY FOUND"
-
-echo "=== BUOC 7: Giai ma WPA2 va doi sanh 3 mo hinh tren file that ==="
+echo "=== BUOC 6 (KICH BAN 1): Phan tich file bat that bang wids, doi sanh 3 mo hinh ==="
+echo "Phan tich file: $CAP"
 .venv/bin/wids detect "$CAP" \
-  --wpa-key "$PSK:$SSID" \
   --trusted-ap "$BSSID=$SSID" \
   -Y "not (radiotap.flags.badfcs == 1) && wlan.bssid == $BSSID" \
   --compare-models \
   -o evidence/ar9271_real_compare.json
-echo "KY VONG: luu luong binh thuong, ly tuong 0 su co. Cac lan do tren Kali deu BAO GIA: mang Skibidi LightGBM 1 su co Krack, RF 1, MLP 4; mang King Poop LightGBM 2 su co (Krack 309 khung, Evil_Twin 101), RF 1, MLP 6. Ghi nhan la han che thuc nghiem, khong phai loi buoi test"
-echo "LUU Y: neu thay Evil_Twin tren chinh AP cua ban, kiem tra lenh vua chay con du dau \$ khong: fc -ln -1 (zsh). Thieu \$ thi wids nhan chuoi chu PSK:SSID va BSSID=SSID, AP khong duoc coi la tin cay"
 
-echo "=== BUOC 8: Chung minh giai ma xuyen WPA2 thay goi IP that ==="
-airdecap-ng -b "$BSSID" -e "$SSID" -p "$PSK" "$CAP"
-tshark -r "${CAP%.cap}-dec.cap" -Y "ip" 2>/dev/null | head -15
-echo "KY VONG: Number of decrypted WPA packets lon hon 0 va thay goi IP (DHCP, DNS, TLS) cua laptop. Lan do thanh cong: 2 trong 46 goi giai ma duoc, co 1 goi DHCP Request. Chi giai ma duoc thiet bi co handshake trong file. Bang 0: handshake thieu goi, bat lai buoc 5"
-
-echo "=== BUOC 9: Don dep, tra Wi-Fi ve may ==="
+echo "=== BUOC 7: Don dep, tra Wi-Fi ve may ==="
 sudo .venv/bin/wids airmon --stop $MON || { sudo ip link set $IFACE down; sudo iw dev $IFACE set type managed; sudo ip link set $IFACE up; }
 sudo nmcli device set $IFACE managed yes
 iw dev
 echo "KY VONG: $IFACE tro lai ten wlan0, type managed (wlan0mon bien mat)"
 
-echo "=== BUOC 10: Luu ket qua (KHONG day file .cap len GitHub) ==="
-echo "File evidence/hs_*.cap va hs_*-dec.cap chua luu luong that cua laptop va handshake, ai co PSK la giai ma duoc. KHONG commit, KHONG gui di. Chi day cac file JSON:"
-echo "git add evidence/ar9271_real_compare.json evidence/ar9271_13attacks_compare.json evidence/ar9271_preflight_report.json evidence/ar9271_live_smoke.json"
-echo "Sau buoi test nen doi mat khau hotspot"
+echo "=== BUOC 8: Luu ket qua (KHONG day file .cap len GitHub) ==="
+echo "File evidence/real_*.cap chua luu luong that cua khu vuc, KHONG commit, KHONG gui di. Chi day cac file JSON:"
+echo "git add evidence/ar9271_real_compare.json evidence/ar9271_13attacks_compare.json evidence/ar9271_preflight_report.json evidence/ar9271_live_smoke.json evidence/test_sample_alerts.json"

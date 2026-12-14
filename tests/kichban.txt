@@ -1,4 +1,6 @@
 cd "${REPO:-$HOME/Documents/WISE-ML-Project}" && mkdir -p evidence
+echo "DAN NGUYEN KHOI tu file nay, KHONG go lai bang tay: go lai hay lam mat dau \$ va khoang trang, khien lenh chay sai ma khong bao loi"
+echo "Moi khoi (tu dong echo BUOC den het) dan rieng, doi chay xong moi dan khoi sau. Chay trong CUNG MOT terminal vi cac bien chi song trong terminal do"
 
 IFACE=wlan0
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
@@ -6,8 +8,7 @@ CH=6
 NAME_HINT=poop
 BSSID=''
 SSID=''
-CAP=evidence/ar9271_real_capture.cap
-CAPP=evidence/ar9271_real_capture_pcap.cap
+CAP=evidence/hs-01.cap
 printf 'Nhap PSK hotspot: '; read -rs PSK; echo
 echo "PSK dai ${#PSK} ky tu"
 
@@ -35,14 +36,14 @@ sudo .venv/bin/python tools/ar9271_testbench.py \
 sudo .venv/bin/python tools/ar9271_testbench.py \
   --live-smoke -i $MON -c $CH --duration 10 \
   -o evidence/ar9271_live_smoke.json
-echo "KY VONG: driver ath9k_htc + firmware htc_9271 OK, live-smoke thu duoc khung"
+echo "KY VONG: driver ath9k_htc + firmware htc_9271 OK, LightGBM 13/13 lop, live-smoke thu duoc khung (lan do: 8589 khung/10s, 26 BSSID, 21 su co nhieu moi truong)"
 
 echo "=== BUOC 3: Phat hien tren file MAU 13 tan cong (khong can hotspot) ==="
 .venv/bin/wids detect shared/sample_captures/lab_multi_attacks-01.cap \
   --trusted-ap '0c:9d:92:54:fe:34=Corp-WPA2-Lab' \
   --compare-models \
   -o evidence/ar9271_13attacks_compare.json
-echo "KY VONG: LightGBM 13 su co, Random Forest 8, MLP 11 (khung 194/61/408)"
+echo "KY VONG (da do tren Kali): LightGBM 14 su co, Random Forest 9, MLP 12 (khung 200/67/414). Lech 1 su co so voi may khac la binh thuong"
 
 echo "=== BUOC 4: Quet hotspot, tu dong lay BSSID va SSID ==="
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
@@ -59,26 +60,25 @@ echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. Dau nhay: 27 la nha
 tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v b="$BSSID" '/^Station MAC/{f=1;next} f && toupper($6)==toupper(b) {print "client:", $1, "| packets:", $5}'
 echo "KY VONG: it nhat 1 dong client (MAC laptop Windows). Neu khong co: laptop chua noi vao hotspot"
 
-echo "=== BUOC 5: Khoa kenh roi bat file THAT 60 giay ==="
+echo "=== BUOC 5: Bat handshake bang airodump-ng (toi da 90 giay, tu dung) ==="
 sudo .venv/bin/wids airmon --set-channel $MON -c $CH
-echo "SAU KHI THAY 'Capturing on': cho 5 giay, TAT roi BAT Wi-Fi Windows 1 lan, doi noi lai xong, luot 1-2 trang web, giu cho den het 60 giay"
-sudo tshark -i $MON -a duration:60 -F pcap -w - > "$CAP"
+rm -f evidence/hs-*
+echo "KHI THAY BANG AIRODUMP: tren laptop Windows QUEN mang roi noi lai (nhap mat khau), hoac tat/bat Wi-Fi, roi luot 1-2 trang web. Doi den khi goc tren ben phai hien 'WPA handshake: BSSID' thi bam Ctrl+C. Khong bam thi tu dung sau 90 giay"
+sudo timeout -s INT 90 airodump-ng $MON -c $CH --bssid $BSSID -w evidence/hs --output-format pcap
 ls -lh "$CAP"
 test -s "$CAP" && echo "OK: co du lieu" || echo "LOI: file rong, bat lai"
-file "$CAP"
-editcap -F pcap "$CAP" "$CAPP"
-echo "KY VONG: file vai MB. Ban pcap cho aircrack-ng: $CAPP"
+echo "KY VONG: file hs-01.cap dang pcap. Neu khong thay dong WPA handshake: bat lai buoc 5"
 
 echo "=== BUOC 6: Kiem tra handshake EAPOL ==="
-tshark -r "$CAP" -Y "eapol && wlan.bssid == $BSSID"
+tshark -r "$CAP" -Y "eapol" 2>/dev/null | head -20
 tshark -r "$CAP" -Y "eapol && wlan.bssid == $BSSID" 2>/dev/null | wc -l
-echo "KY VONG: toi thieu 4 goi EAPOL (M1-M4). Neu < 4: bat lai buoc 5"
+echo "KY VONG: toi thieu 4 goi EAPOL (Message 1, 2, 3, 4 of 4). Lan do truoc chi co M2 va M4 nen khong giai ma duoc. Neu < 4: bat lai buoc 5"
 
 echo "=== BUOC 6B: Kiem tra PSK khop voi handshake truoc khi giai ma ==="
 printf '%s\n' "$PSK" > evidence/psk_check.txt
-aircrack-ng -w evidence/psk_check.txt -b "$BSSID" "$CAPP"
+aircrack-ng -w evidence/psk_check.txt -b "$BSSID" "$CAP"
 rm -f evidence/psk_check.txt
-echo "KY VONG: KEY FOUND. KEY NOT FOUND nghia la PSK sai: nhap lai PSK roi chay lai tu buoc 6B. No valid WPA handshakes: bat lai buoc 5"
+echo "KY VONG: KEY FOUND. KEY NOT FOUND nghia la PSK sai: nhap lai PSK roi chay lai tu buoc 6B. No valid WPA handshakes hoac no EAPOL data: bat lai buoc 5"
 
 echo "=== BUOC 7: Giai ma WPA2 va doi sanh 3 mo hinh tren file that ==="
 .venv/bin/wids detect "$CAP" \
@@ -87,7 +87,8 @@ echo "=== BUOC 7: Giai ma WPA2 va doi sanh 3 mo hinh tren file that ==="
   -Y "not (radiotap.flags.badfcs == 1) && wlan.bssid == $BSSID" \
   --compare-models \
   -o evidence/ar9271_real_compare.json
-echo "KY VONG: luu luong binh thuong, ly tuong 0 su co. Lan test truoc ca 3 mo hinh deu bao gia: LightGBM 1 su co Krack, RF 1, MLP 4 (MLP gan co 904/1054 khung). Ghi nhan la han che thuc nghiem, khong phai loi buoi test"
+echo "KY VONG: luu luong binh thuong, ly tuong 0 su co. Cac lan do tren Kali deu BAO GIA: mang Skibidi LightGBM 1 su co Krack, RF 1, MLP 4; mang King Poop LightGBM 2 su co (Krack 309 khung, Evil_Twin 101), RF 1, MLP 6. Ghi nhan la han che thuc nghiem, khong phai loi buoi test"
+echo "LUU Y: neu thay Evil_Twin tren chinh AP cua ban, kiem tra lenh vua chay con du dau \$ khong: fc -ln -1 (zsh). Thieu \$ thi wids nhan chuoi chu PSK:SSID va BSSID=SSID, AP khong duoc coi la tin cay"
 
 echo "=== BUOC 8: Chung minh giai ma xuyen WPA2 thay goi IP that ==="
 tshark -r "$CAP" \
@@ -103,6 +104,6 @@ iw dev
 echo "KY VONG: $IFACE tro lai ten wlan0, type managed (wlan0mon bien mat)"
 
 echo "=== BUOC 10: Luu ket qua (KHONG day file .cap len GitHub) ==="
-echo "File .cap chua luu luong that cua laptop va handshake, ai co PSK la giai ma duoc. Chi day cac file JSON:"
+echo "File evidence/hs-*.cap chua luu luong that cua laptop va handshake, ai co PSK la giai ma duoc. KHONG commit, KHONG gui di. Chi day cac file JSON:"
 echo "git add evidence/ar9271_real_compare.json evidence/ar9271_13attacks_compare.json evidence/ar9271_preflight_report.json evidence/ar9271_live_smoke.json"
 echo "Sau buoi test nen doi mat khau hotspot"

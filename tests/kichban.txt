@@ -16,8 +16,12 @@ iw dev
 .venv/bin/wids airmon --status
 sudo iw reg set VN
 iw reg get
-sudo nmcli device set $IFACE managed no
-sudo .venv/bin/wids airmon --start $IFACE -c $CH
+if iw dev | grep -q "type monitor"; then
+  echo "Card da o monitor mode, bo qua buoc bat"
+else
+  sudo nmcli device set $IFACE managed no
+  sudo .venv/bin/wids airmon --start $IFACE -c $CH
+fi
 .venv/bin/wids airmon --status
 iw dev
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')

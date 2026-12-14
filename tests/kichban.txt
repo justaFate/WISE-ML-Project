@@ -3,7 +3,7 @@ cd "${REPO:-$HOME/Documents/WISE-ML-Project}" && mkdir -p evidence
 IFACE=wlan0
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
 CH=6
-NAME_HINT=skibidi
+NAME_HINT=poop
 BSSID=''
 SSID=''
 CAP=evidence/ar9271_real_capture.cap
@@ -47,15 +47,15 @@ echo "KY VONG: LightGBM 13 su co, Random Forest 8, MLP 11 (khung 194/61/408)"
 echo "=== BUOC 4: Quet hotspot, tu dong lay BSSID va SSID ==="
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
 echo "MON=$MON"
-echo "TRUOC KHI QUET: bat hotspot iPhone, giu man hinh sang o trang Personal Hotspot, bat Maximize Compatibility, noi laptop Windows vao hotspot"
+echo "TRUOC KHI QUET: bat mang King Poop (WPA2, 2.4GHz, kenh $CH), giu man hinh thiet bi phat luon sang, noi laptop Windows vao mang. Neu doi mang khac: sua NAME_HINT o dau file"
 rm -f evidence/ar9271_airodump-*
 sudo timeout -s INT 20 airodump-ng $MON -c $CH --write evidence/ar9271_airodump --output-format csv
 BSSID=$(tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v hint="$NAME_HINT" '/^Station MAC/{exit} NR>2 && tolower($14) ~ hint {print $1; exit}')
 SSID=$(tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v hint="$NAME_HINT" '/^Station MAC/{exit} NR>2 && tolower($14) ~ hint {print $14; exit}')
 echo "BSSID=[$BSSID] SSID=[$SSID]"
-test -n "$BSSID" && echo "OK: tim thay hotspot" || echo "LOI: khong thay hotspot tren kenh $CH. Kiem tra man hinh iPhone, kenh (airodump-ng $MON --band bg), roi chay lai buoc 4"
+test -n "$BSSID" && echo "OK: tim thay hotspot" || echo "LOI: khong thay hotspot tren kenh $CH. Kiem tra thiet bi phat, NAME_HINT, kenh (airodump-ng $MON --band bg), roi chay lai buoc 4"
 printf '%s' "$SSID" | hexdump -C | head -3
-echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. Dau nhay: 27 la nhay thang, e2 80 99 la nhay cong. BSSID iPhone doi moi lan bat hotspot nen phai quet lai"
+echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. Dau nhay: 27 la nhay thang, e2 80 99 la nhay cong. BSSID ngau nhien (bat dau 42, 52, 9E...) doi moi lan bat lai mang nen phai quet lai. Mang King Poop: BSSID 42:56:F5:32:E0:04, kenh 6"
 tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v b="$BSSID" '/^Station MAC/{f=1;next} f && toupper($6)==toupper(b) {print "client:", $1, "| packets:", $5}'
 echo "KY VONG: it nhat 1 dong client (MAC laptop Windows). Neu khong co: laptop chua noi vao hotspot"
 

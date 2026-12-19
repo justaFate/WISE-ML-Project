@@ -75,6 +75,8 @@ echo "KY VONG: BSSID dang xx:xx:..., SSID giong ten hotspot. BSSID ngau nhien (b
 tr -d '\r' < evidence/ar9271_airodump-*.csv | awk -F', *' -v b="$BSSID" '/^Station MAC/{f=1;next} f && toupper($6)==toupper(b) {print "client:", $1, "| packets:", $5}'
 echo "KY VONG: it nhat 1 dong client (MAC laptop Windows). Neu khong co: laptop chua noi vao hotspot"
 
+sudo aireplay-ng --deauth 10 -a 4E:46:F9:14:19:DB -c C6:B8:26:2A:3F:C9 wlan0mon
+
 echo "=== BUOC 5 (KICH BAN 1): Bat goi tin that 90 giay (tu dung) ==="
 sudo .venv/bin/wids airmon --set-channel $MON -c $CH
 F=evidence/real_$(date +%H%M%S)

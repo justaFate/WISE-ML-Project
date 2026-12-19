@@ -40,12 +40,25 @@ echo "Luu y khi bao cao: lab_multi_attacks-01.cap la tep MO PHONG do tests/pcap_
   --trusted-ap '0c:9d:92:54:fe:34=Corp-WPA2-Lab' \
   --compare-models \
   -o evidence/ar9271_13attacks_compare.json
-echo "KY VONG (da do tren Kali): LightGBM 14 su co, Random Forest 9, MLP 12 (khung 200/67/414). Lech 1 su co so voi may khac la binh thuong"
+echo "KY VONG bang doi sanh (da do tren Kali): LightGBM 14 su co, Random Forest 9, MLP 12 (khung 200/67/414). Lech 1 su co so voi may khac la binh thuong"
+for M in lightgbm random_forest mlp; do
+  echo "--- BUOC 3: chi tiet su co cua mo hinh $M ---"
+  .venv/bin/wids detect shared/sample_captures/lab_multi_attacks-01.cap \
+    --trusted-ap '0c:9d:92:54:fe:34=Corp-WPA2-Lab' \
+    -m $M \
+    -o evidence/ar9271_13attacks_$M.json
+done
+echo "KY VONG: 3 bang su co rieng, moi mo hinh mot bang truy vet nguon (Deauth, Disas, Kr00k, Krack, Evil_Twin, RogueAP...). Random Forest bat it loai hon (9/13 lop), MLP 11/13, LightGBM 13/13"
 
-echo "=== BUOC 3B (KICH BAN 2): Tap mau 1120 khung AWID3 THAT co nhan (dang CSV), tu cham diem theo lop ==="
-.venv/bin/wids detect shared/test_sample.csv \
-  -o evidence/test_sample_alerts.json
-echo "KY VONG (da do): quet 1120 khung (14 lop x 80), 831 khung bi gan tan cong, 37 su co. Bang Ground Truth: Accuracy 82.50 phan tram, Macro-F1 80.84 phan tram. Lop tot: RogueAP, Botnet 1.00, SSDP, Website_spoofing 0.99, SSH 0.99, Deauth 0.98. Lop kem: Malware 0.00 (khong bat duoc), SQL_Injection 0.61, (Re)Assoc 0.78, Disas 0.79. Normal precision thap (0.37) vi nhieu khung tan cong bi coi la binh thuong"
+echo "=== BUOC 3B (KICH BAN 2): Tap mau 1120 khung AWID3 THAT co nhan (dang CSV), cham diem tung mo hinh ==="
+for M in lightgbm random_forest mlp; do
+  echo "--- BUOC 3B: mo hinh $M doi chieu nhan thuc te ---"
+  .venv/bin/wids detect shared/test_sample.csv \
+    -m $M \
+    -o evidence/test_sample_$M.json
+done
+echo "KY VONG (da do): quet 1120 khung (14 lop x 80), moi mo hinh in mot bang Ground Truth. LightGBM Accuracy 82.50 phan tram, Macro-F1 80.84 (831 khung tan cong, 37 su co). Random Forest 80.00 / 78.07 (590 khung, 33 su co). MLP 80.36 / 78.55 (918 khung, 42 su co)"
+echo "NHAN XET: ca 3 mo hinh deu bat tot RogueAP, Botnet, SSDP, Website_spoofing, SSH, Deauth; kem o Malware (LightGBM F1 0.00), SQL_Injection (0.61), (Re)Assoc (0.78), Disas (0.79). Normal precision thap (0.37) vi nhieu khung tan cong bi coi la binh thuong"
 
 echo "=== BUOC 4 (KICH BAN 1): Quet hotspot, tu dong lay BSSID va SSID ==="
 MON=$(iw dev | awk '$1=="Interface"{print $2; exit}')
@@ -80,6 +93,17 @@ echo "Phan tich file: $CAP"
   -Y "not (radiotap.flags.badfcs == 1) && wlan.bssid == $BSSID" \
   --compare-models \
   -o evidence/ar9271_real_compare.json
+echo "KY VONG bang doi sanh: luu luong binh thuong, ly tuong 0 su co. Cac lan do tren Kali deu BAO GIA (khong giai ma nen cac khung du lieu con o dang ma hoa): LightGBM 1 su co Krack voi 32-83 phan tram so khung bi gan tan cong, RF 1 su co, MLP 2-6 su co. Ghi nhan la han che thuc nghiem, khong phai loi buoi test"
+for M in lightgbm random_forest mlp; do
+  echo "--- BUOC 6: chi tiet su co cua mo hinh $M tren file that ---"
+  .venv/bin/wids detect "$CAP" \
+    --trusted-ap "$BSSID=$SSID" \
+    -Y "not (radiotap.flags.badfcs == 1) && wlan.bssid == $BSSID" \
+    -m $M \
+    -o evidence/ar9271_real_$M.json
+done
+echo "KY VONG: 3 bang su co rieng cho tung mo hinh. Dong 'Nguon du lieu' trong khung dau moi lan phai la file $CAP"
+echo "LUU Y: neu thay Evil_Twin tren chinh AP cua ban, kiem tra lenh vua chay con du dau \$ khong: fc -ln -1 (zsh). Thieu \$ thi wids nhan chuoi chu BSSID=SSID, AP khong duoc coi la tin cay"
 
 echo "=== BUOC 7: Don dep, tra Wi-Fi ve may ==="
 sudo .venv/bin/wids airmon --stop $MON || { sudo ip link set $IFACE down; sudo iw dev $IFACE set type managed; sudo ip link set $IFACE up; }
@@ -89,4 +113,4 @@ echo "KY VONG: $IFACE tro lai ten wlan0, type managed (wlan0mon bien mat)"
 
 echo "=== BUOC 8: Luu ket qua (KHONG day file .cap len GitHub) ==="
 echo "File evidence/real_*.cap chua luu luong that cua khu vuc, KHONG commit, KHONG gui di. Chi day cac file JSON:"
-echo "git add evidence/ar9271_real_compare.json evidence/ar9271_13attacks_compare.json evidence/ar9271_preflight_report.json evidence/ar9271_live_smoke.json evidence/test_sample_alerts.json"
+echo "git add evidence/*.json"
